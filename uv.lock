@@ -855,11 +855,11 @@ wheels = [
 
 [[package]]
 name = "packaging"
-version = "26.3"
+version = "26.4"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/7d/fa/3944b40b07da9ce895c0e6303a5ab7d53da063554f534556b134a54d6093/packaging-26.3.tar.gz", hash = "sha256:94edc256424af38762eb31306eed28beb9f0efc50a8837492c9d6fd6004aed79", size = 313412, upload-time = "2026-08-04T18:15:28.737Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c3/75/ffb1dc0ed12352139fb4ca0e3fde4325a23e3d0f3f40efe89717bc4f557b/packaging-26.4.tar.gz", hash = "sha256:c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a", size = 355877, upload-time = "2026-11-23T21:44:11.152Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/63/34/ba1c580383c9eada3711951fef0795c80b829a078d72188184bcab9dd527/packaging-26.3-py3-none-any.whl", hash = "sha256:d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c", size = 129956, upload-time = "2026-08-04T18:15:27.159Z" },
+    { url = "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl", hash = "sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2", size = 140049, upload-time = "2026-11-23T21:44:09.531Z" },
 ]
 
 [[package]]
@@ -1564,14 +1564,14 @@ wheels = [
 
 [[package]]
 name = "types-paramiko"
-version = "5.1.0.20261122"
+version = "5.1.0.20261125"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/71/4b/3973504f430785cefa976a397ce21d73d805809297c32da85f9273081509/types_paramiko-5.1.0.20261122.tar.gz", hash = "sha256:505572995ea1fd9bf9abc1c593b517fce6ea48715de86b60adfcf24a3604922a", size = 29046, upload-time = "2026-11-22T09:01:09.272Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/23/76/8d7de31daad6e5fa3f9f9d477918808b972c44a39eed6e732791bb2b7f3a/types_paramiko-5.1.0.20261125.tar.gz", hash = "sha256:14ef84268446191dcbae130389fc8a1cd00fa13ec1c284e7a4d16ce7f18e7ec8", size = 29071, upload-time = "2026-11-25T10:37:57.975Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/69/15/2a304050c0b6f4504ca26c16efaa9695f2db757348265e9bec3aea98b273/types_paramiko-5.1.0.20261122-py3-none-any.whl", hash = "sha256:d4ef179bf608bd11d7bb2bfb0a9d18ab86f92cfb42ab1a14b2438d33e069bddc", size = 37841, upload-time = "2026-11-22T09:01:08.439Z" },
+    { url = "https://files.pythonhosted.org/packages/72/17/0109216c7b7004c4d3e98badc884ea7b4ec5290bae76e912b7ff280a1534/types_paramiko-5.1.0.20261125-py3-none-any.whl", hash = "sha256:656def1a294b14046d99ede4612c3c352f72f7b73049c8a055827202db3b6dae", size = 37860, upload-time = "2026-11-25T10:37:57.111Z" },
 ]
 
 [[package]]
