@@ -5,6 +5,8 @@ imported its project by hand, and an import made before an upgrade went
 stale (#558). When <prefix>/manifest.json exists, the workbench imports
 <prefix>/projects/<profile>/ at startup and re-syncs it on every start; the
 proxy reaches the runtime on the port <prefix>/config/runtime.yaml gives.
+An install made while the workbench runs is picked up at the next projects
+request (anolishq/anolis#962).
 """
 
 from __future__ import annotations
@@ -22,6 +24,12 @@ from anolis_workbench.server.routes import operate
 FIXTURE = pathlib.Path(__file__).parent.parent / "fixtures" / "imported-profile"
 PROFILE = "imported-profile"
 PORT = 18123
+
+
+@pytest.fixture(autouse=True)
+def _fresh_signature(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each test starts as a workbench that has not synced yet."""
+    monkeypatch.setattr(installed_project, "_last_signature", None)
 
 
 @pytest.fixture
@@ -146,3 +154,111 @@ def test_the_server_syncs_it_at_startup(monkeypatch: pytest.MonkeyPatch) -> None
     app_module.main(host="127.0.0.1", port=0, open_browser=False)
 
     assert synced == [True]
+
+
+def test_an_unchanged_install_is_not_synced_again(prefix: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    installed_project.sync(prefix)
+    calls: list[pathlib.Path] = []
+    real = projects.sync_installed_project
+
+    def _counting(source: pathlib.Path, name: str, root: pathlib.Path) -> Any:
+        calls.append(source)
+        return real(source, name, root)
+
+    monkeypatch.setattr(projects, "sync_installed_project", _counting)
+
+    installed_project.sync_if_changed(prefix)
+
+    assert calls == []
+
+
+def test_an_install_while_running_is_synced_at_the_next_request(prefix: pathlib.Path) -> None:
+    installed_project.sync(prefix)
+    variant = "config/anolis-runtime.bioreactor.manual.yaml"
+    upgraded = (prefix / "projects" / PROFILE / variant).read_text(encoding="utf-8") + "# installed while running\n"
+    (prefix / "projects" / PROFILE / variant).write_text(upgraded, encoding="utf-8")
+
+    installed_project.sync_if_changed(prefix)
+
+    assert (projects.project_dir(PROFILE) / variant).read_text(encoding="utf-8") == upgraded
+
+
+def test_a_first_install_while_running_is_imported(prefix: pathlib.Path) -> None:
+    manifest = (prefix / "manifest.json").read_text(encoding="utf-8")
+    (prefix / "manifest.json").unlink()
+    assert installed_project.sync(prefix) is None  # the workbench started before the install
+
+    (prefix / "manifest.json").write_text(manifest, encoding="utf-8")
+    installed_project.sync_if_changed(prefix)
+
+    assert PROFILE in [p["name"] for p in projects.list_projects()]
+
+
+def test_the_projects_routes_check_for_a_new_install(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import http.client
+    import threading
+
+    from anolis_workbench.server import app as app_module
+
+    checked: list[str] = []
+    monkeypatch.setattr(installed_project, "sync_if_changed", lambda *args: checked.append("checked"))
+    server = app_module._WorkbenchServer(("127.0.0.1", 0), app_module._Handler)
+    server.config = app_module.resolve_config("127.0.0.1", 0, False)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+    try:
+        for path in ("/api/projects", "/api/projects/absent", "/api/status"):
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+            conn.request("GET", path, headers={"Host": f"127.0.0.1:{port}"})
+            conn.getresponse().read()
+            conn.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    assert checked == ["checked", "checked"]
+
+
+def test_a_change_during_a_sync_is_synced_at_the_next_request(
+    prefix: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    variant = prefix / "projects" / PROFILE / "config/anolis-runtime.bioreactor.manual.yaml"
+    real = projects.sync_installed_project
+    calls: list[int] = []
+
+    def _changed_during(source: pathlib.Path, name: str, root: pathlib.Path) -> Any:
+        calls.append(1)
+        result = real(source, name, root)
+        if len(calls) == 1:  # install.sh writes while the first sync runs
+            variant.write_text(variant.read_text(encoding="utf-8") + "# written mid-sync\n", encoding="utf-8")
+        return result
+
+    monkeypatch.setattr(projects, "sync_installed_project", _changed_during)
+    installed_project.sync(prefix)
+
+    installed_project.sync_if_changed(prefix)
+
+    assert len(calls) == 2
+    copied = projects.project_dir(PROFILE) / "config/anolis-runtime.bioreactor.manual.yaml"
+    assert copied.read_text(encoding="utf-8").endswith("# written mid-sync\n")
+
+
+def test_the_default_prefix_is_read_when_called(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from anolis_workbench.core import paths
+
+    seen: list[pathlib.Path] = []
+
+    def _recording(p: pathlib.Path) -> tuple[tuple[str, int, int], ...]:
+        seen.append(p)
+        return ()
+
+    monkeypatch.setattr(installed_project, "_signature", _recording)
+    monkeypatch.setattr(paths, "DEFAULT_INSTALL_PREFIX", tmp_path / "elsewhere")
+
+    installed_project.sync()
+    assert seen == [tmp_path / "elsewhere"]
+
+    seen.clear()
+    monkeypatch.setattr(installed_project, "_last_signature", None)
+    installed_project.sync_if_changed()  # what the projects routes call
+    assert seen and all(p == tmp_path / "elsewhere" for p in seen)

@@ -161,6 +161,10 @@ class _Handler(BaseHTTPRequestHandler):
         if self._refuse_foreign():
             return
         path = self.path.split("?")[0]
+        if path == "/api/projects" or path.startswith("/api/projects/"):
+            # An install.sh run since the last sync replaces the installed
+            # project; pick it up before answering (anolishq/anolis#962).
+            installed_project.sync_if_changed()
         if path == "/api/projects":
             compose.list_projects(self)
         elif path.startswith("/api/projects/"):

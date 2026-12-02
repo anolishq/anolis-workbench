@@ -5,7 +5,9 @@ of that profile at <prefix>/projects/<profile>/, and the runtime config it runs
 at <prefix>/config/runtime.yaml. When the manifest exists, the workbench
 imports that profile as a read-only project marked `installed_from` <prefix>,
 and re-syncs it on every start, so Operate reaches the installed runtime with
-no import by hand and the copy never goes stale (#558).
+no import by hand and the copy never goes stale (#558). An install made while
+the workbench runs is picked up too: `sync_if_changed` re-syncs when the
+installed files differ from what the last sync saw (anolishq/anolis#962).
 """
 
 from __future__ import annotations
@@ -13,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import pathlib
+import threading
 
 import yaml
 
@@ -24,6 +27,39 @@ logger = logging.getLogger(__name__)
 # install.sh's DEFAULT_PORT, which its health probe uses when runtime.yaml
 # sets no http.port.
 DEFAULT_RUNTIME_PORT = 8080
+
+# What the last sync saw of the install, so a request can tell whether an
+# install has run since; guarded because the server answers on many threads.
+_last_signature: tuple[tuple[str, int, int], ...] | None = None
+_signature_lock = threading.Lock()
+
+
+def _signature(prefix: pathlib.Path) -> tuple[tuple[str, int, int], ...]:
+    """Path, mtime and size of each file install.sh writes that the import
+    reads: the manifest, the runtime config and every file under projects/."""
+    files = [prefix / "manifest.json", prefix / "config" / "runtime.yaml"]
+    projects_root = prefix / "projects"
+    if projects_root.is_dir():
+        files.extend(path for path in projects_root.rglob("*") if path.is_file())
+    entries = []
+    for path in files:
+        try:
+            stat = path.stat()
+        except OSError:
+            continue
+        entries.append((str(path.relative_to(prefix)), stat.st_mtime_ns, stat.st_size))
+    return tuple(sorted(entries))
+
+
+def sync_if_changed(prefix: pathlib.Path | None = None) -> None:
+    """Re-sync the installed project when its files changed since the last
+    sync, as after an install.sh run while the workbench was up."""
+    if prefix is None:
+        prefix = paths_module.DEFAULT_INSTALL_PREFIX
+    with _signature_lock:
+        if _signature(prefix) == _last_signature:
+            return
+        sync(prefix)
 
 
 def installed_runtime_port(prefix: pathlib.Path) -> int | None:
@@ -65,8 +101,16 @@ def _project_name(profile: str) -> str | None:
     return None
 
 
-def sync(prefix: pathlib.Path = paths_module.DEFAULT_INSTALL_PREFIX) -> str | None:
-    """Import or re-sync the installed project; its name, or None (logged why)."""
+def sync(prefix: pathlib.Path | None = None) -> str | None:
+    """Import or re-sync the installed project; its name, or None (logged why).
+
+    The prefix defaults to paths.DEFAULT_INSTALL_PREFIX, read at call time so a
+    test can point it elsewhere."""
+    global _last_signature
+    if prefix is None:
+        prefix = paths_module.DEFAULT_INSTALL_PREFIX
+    # Taken first, so a change made while this sync runs is seen next time.
+    _last_signature = _signature(prefix)
     if not (prefix / "manifest.json").is_file():
         return None
     profile = _installed_profile(prefix)

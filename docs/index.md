@@ -43,8 +43,8 @@ Projects are kept under `~/.anolis/systems/`, or under the directory
 ## First start
 
 On a machine where the runtime is installed (`/opt/anolis/manifest.json`), the
-workbench imports the installed project, read-only, every time it starts, and
-opens on it in Operate.
+workbench imports the installed project, read-only, every time it starts and
+again after an install changes it, and opens on it in Operate.
 
 Anywhere else, the first start offers three ways in: **Set up this device**
 (runs the install here), **Set up a remote device** (over SSH), or

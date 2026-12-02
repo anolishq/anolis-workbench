@@ -40,6 +40,14 @@ Upgrade notes:
 
 ### Fixed
 
+- **An install made while the workbench runs reaches Operate.** The
+  workbench imported the project install.sh put under `/opt/anolis` only when
+  it started, so after an upgrade Operate kept the old panel, its fields read
+  "not reported by the runtime", until the workbench was restarted. It now
+  re-syncs the installed project when a projects request finds the installed
+  files changed since the last sync, so reloading Operate shows the new
+  install; an Operate page left open keeps the project it loaded until it is
+  reloaded (anolishq/anolis#962).
 - **A reused pid is no longer taken for a runtime the workbench launched.**
   `running.json` named the runtime by its pid alone, so once that pid was
   reused, the workbench showed the project running, followed a dead run's

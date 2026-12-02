@@ -36,6 +36,15 @@ def _empty_workspace(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.T
     monkeypatch.setattr("anolis_workbench.core.projects.SYSTEMS_ROOT", systems)
 
 
+@pytest.fixture(autouse=True)
+def _no_host_install(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> None:
+    """No host install: the server's projects routes re-sync the install under
+    paths.DEFAULT_INSTALL_PREFIX, so point it at an empty directory, not the
+    machine's /opt/anolis (anolishq/anolis#962). A test of the installed
+    project passes its own prefix."""
+    monkeypatch.setattr("anolis_workbench.core.paths.DEFAULT_INSTALL_PREFIX", tmp_path_factory.mktemp("no-install"))
+
+
 # Pins the fixtures author. They are AUTHORED data (#255 decision 1) — nothing
 # in the deploy path resolves them from the network any more.
 FIXTURE_RUNTIME_VERSION = "0.1.27"
