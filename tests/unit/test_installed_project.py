@@ -217,3 +217,44 @@ def test_the_projects_routes_check_for_a_new_install(tmp_path: pathlib.Path, mon
         server.server_close()
 
     assert checked == ["checked", "checked"]
+
+
+def test_a_change_during_a_sync_is_synced_at_the_next_request(
+    prefix: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    variant = prefix / "projects" / PROFILE / "config/anolis-runtime.bioreactor.manual.yaml"
+    real = projects.sync_installed_project
+    calls: list[int] = []
+
+    def _changed_during(source: pathlib.Path, name: str, root: pathlib.Path) -> Any:
+        calls.append(1)
+        result = real(source, name, root)
+        if len(calls) == 1:  # install.sh writes while the first sync runs
+            variant.write_text(variant.read_text(encoding="utf-8") + "# written mid-sync\n", encoding="utf-8")
+        return result
+
+    monkeypatch.setattr(projects, "sync_installed_project", _changed_during)
+    installed_project.sync(prefix)
+
+    installed_project.sync_if_changed(prefix)
+
+    assert len(calls) == 2
+    copied = projects.project_dir(PROFILE) / "config/anolis-runtime.bioreactor.manual.yaml"
+    assert copied.read_text(encoding="utf-8").endswith("# written mid-sync\n")
+
+
+def test_the_default_prefix_is_read_when_called(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from anolis_workbench.core import paths
+
+    seen: list[pathlib.Path] = []
+
+    def _recording(p: pathlib.Path) -> tuple[tuple[str, int, int], ...]:
+        seen.append(p)
+        return ()
+
+    monkeypatch.setattr(installed_project, "_signature", _recording)
+    monkeypatch.setattr(paths, "DEFAULT_INSTALL_PREFIX", tmp_path / "elsewhere")
+
+    installed_project.sync()
+
+    assert seen == [tmp_path / "elsewhere"]

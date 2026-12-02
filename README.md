@@ -80,7 +80,9 @@ On a machine with an install (`/opt/anolis/manifest.json`), the workbench
 imports the installed project from `/opt/anolis/projects/<profile>/` each
 time it starts, so Operate reaches the installed runtime with no import by
 hand, at the port `/opt/anolis/config/runtime.yaml` sets. The import is
-read-only and is replaced on every start, so it always matches what is
+read-only and is replaced on every start, and again when a projects request
+finds the installed files changed, as after an install while the workbench
+runs; reload an open Operate page to see it. So it always matches what is
 installed. A project of your own with the same name is kept, and the
 installed one is imported as `<profile>-installed` beside it.
 

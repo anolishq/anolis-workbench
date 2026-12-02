@@ -28,7 +28,8 @@
   const importedFrom = $derived(
     typeof doc.meta?.imported_from === "string" ? (doc.meta.imported_from as string) : null,
   );
-  // The project install.sh put on this machine, re-synced at every start (#722).
+  // The project install.sh put on this machine, re-synced at every start (#722)
+  // and when an install changes it (anolishq/anolis#962).
   const installedFrom = $derived(
     typeof doc.meta?.installed_from === "string" ? (doc.meta.installed_from as string) : null,
   );
@@ -38,8 +39,8 @@
   {#if installedFrom}
     <div class="workspace-advisory" data-testid="installed-project-advisory">
       This is the project installed on this machine. The workbench imports it again from
-      <code>{installedFrom}</code> each time it starts, so it always matches what is installed and is
-      read-only here: change it in its source repository and redeploy.
+      <code>{installedFrom}</code> each time it starts and after each install, so it always matches what
+      is installed and is read-only here: change it in its source repository and redeploy.
     </div>
   {:else}
     <div class="workspace-advisory">

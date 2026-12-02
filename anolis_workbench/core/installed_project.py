@@ -51,9 +51,11 @@ def _signature(prefix: pathlib.Path) -> tuple[tuple[str, int, int], ...]:
     return tuple(sorted(entries))
 
 
-def sync_if_changed(prefix: pathlib.Path = paths_module.DEFAULT_INSTALL_PREFIX) -> None:
+def sync_if_changed(prefix: pathlib.Path | None = None) -> None:
     """Re-sync the installed project when its files changed since the last
     sync, as after an install.sh run while the workbench was up."""
+    if prefix is None:
+        prefix = paths_module.DEFAULT_INSTALL_PREFIX
     with _signature_lock:
         if _signature(prefix) == _last_signature:
             return
@@ -99,9 +101,14 @@ def _project_name(profile: str) -> str | None:
     return None
 
 
-def sync(prefix: pathlib.Path = paths_module.DEFAULT_INSTALL_PREFIX) -> str | None:
-    """Import or re-sync the installed project; its name, or None (logged why)."""
+def sync(prefix: pathlib.Path | None = None) -> str | None:
+    """Import or re-sync the installed project; its name, or None (logged why).
+
+    The prefix defaults to paths.DEFAULT_INSTALL_PREFIX, read at call time so a
+    test can point it elsewhere."""
     global _last_signature
+    if prefix is None:
+        prefix = paths_module.DEFAULT_INSTALL_PREFIX
     # Taken first, so a change made while this sync runs is seen next time.
     _last_signature = _signature(prefix)
     if not (prefix / "manifest.json").is_file():
