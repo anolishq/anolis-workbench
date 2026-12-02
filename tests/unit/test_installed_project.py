@@ -256,5 +256,9 @@ def test_the_default_prefix_is_read_when_called(tmp_path: pathlib.Path, monkeypa
     monkeypatch.setattr(paths, "DEFAULT_INSTALL_PREFIX", tmp_path / "elsewhere")
 
     installed_project.sync()
-
     assert seen == [tmp_path / "elsewhere"]
+
+    seen.clear()
+    monkeypatch.setattr(installed_project, "_last_signature", None)
+    installed_project.sync_if_changed()  # what the projects routes call
+    assert seen and all(p == tmp_path / "elsewhere" for p in seen)
