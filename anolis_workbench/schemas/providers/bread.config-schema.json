@@ -1,7 +1,7 @@
 {
   "config_schema_version": 1,
   "provider": "anolis-provider-bread",
-  "provider_version": "0.13.0",
+  "provider_version": "0.17.0",
   "schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -88,7 +88,7 @@
           "mode": {
             "type": "string",
             "title": "Discovery mode",
-            "description": "manual probes exactly the listed addresses; scan walks the bus.",
+            "description": "Discovery runs once, when the provider starts: manual probes exactly the listed addresses; scan walks the bus. The devices it finds are the provider's device list, which the runtime registers. A device that comes up later is found at the next provider restart.",
             "oneOf": [
               {
                 "const": "scan",
@@ -221,6 +221,12 @@
               "minimum": 0,
               "maximum": 65535,
               "default": 0
+            },
+            "command_watchdog_lease": {
+              "type": "boolean",
+              "title": "Command watchdog lease",
+              "description": "Arm the command watchdog as a commands-only lease, on firmware that advertises WATCHDOG_LEASE: only actuating commands refresh it, not polls, so the runtime must send one more often than command_watchdog_ms, or the board trips and takes its safe state. That includes an idle machine, in MANUAL with no calls. Without the capability it is armed as before, with a warning.",
+              "default": false
             },
             "encoders": {
               "type": "boolean",
