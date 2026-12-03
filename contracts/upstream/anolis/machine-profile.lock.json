@@ -3,19 +3,19 @@
   "source": {
     "repo": "anolishq/anolis",
     "path": "schemas/machine/machine-profile.schema.json",
-    "tag": "v0.16.0"
+    "tag": "v0.18.0"
   },
   "distribution": {
     "mode": "release-artifact",
     "asset_format": "tar-member",
     "release": {
       "repo": "anolishq/anolis",
-      "tag": "v0.16.0",
-      "asset": "anolis-0.16.0-machine-profile-schema.tar.gz",
+      "tag": "v0.18.0",
+      "asset": "anolis-0.18.0-machine-profile-schema.tar.gz",
       "manifest_asset": "machine-profile-schema-manifest.json"
     },
     "schema_sha256": "cfdae515c4c56487d055ac99fe59a4cc021f2c8e24da7d3e6d9fe589379da420",
-    "asset_sha256": "fd96c533aba1b7c705c3fb8573bb445bcdd2f773a20d9d2f290a01d25d3bd0de"
+    "asset_sha256": "3d74c0731a0a355c3d7dd05a0cd0499a000f8e72828898765c3f381146fac08a"
   },
-  "synced_at_utc": "2026-11-15T12:35:14Z"
+  "synced_at_utc": "2026-12-03T10:47:26Z"
 }
