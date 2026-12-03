@@ -1,11 +1,11 @@
 {
   "schema_version": 3,
   "kind": "bread",
-  "provider_version": "0.13.0",
+  "provider_version": "0.17.0",
   "source": {
     "repo": "anolishq/anolis-provider-bread",
-    "path": "anolis-provider-bread-0.13.0-config-schema.json",
-    "tag": "v0.13.0"
+    "path": "anolis-provider-bread-0.17.0-config-schema.json",
+    "tag": "v0.17.0"
   },
   "distribution": {
     "mode": "release-artifact",
@@ -16,12 +16,12 @@
     },
     "release": {
       "repo": "anolishq/anolis-provider-bread",
-      "tag": "v0.13.0",
-      "asset": "anolis-provider-bread-0.13.0-config-schema.json",
-      "manifest_asset": "anolis-provider-bread-0.13.0-config-schema-manifest.json"
+      "tag": "v0.17.0",
+      "asset": "anolis-provider-bread-0.17.0-config-schema.json",
+      "manifest_asset": "anolis-provider-bread-0.17.0-config-schema-manifest.json"
     },
-    "schema_sha256": "b3d821cefc7c75ef6950fc0fa5a78497fd4fed2c157d7bd835a44a595d303b50",
-    "asset_sha256": "b3d821cefc7c75ef6950fc0fa5a78497fd4fed2c157d7bd835a44a595d303b50"
+    "schema_sha256": "96e62f954565314e4d2dc0509e1961c40b97c03a56dd30cdfe20fe2e5b521847",
+    "asset_sha256": "96e62f954565314e4d2dc0509e1961c40b97c03a56dd30cdfe20fe2e5b521847"
   },
-  "synced_at_utc": "2026-11-15T12:35:20Z"
+  "synced_at_utc": "2026-12-03T10:47:36Z"
 }
