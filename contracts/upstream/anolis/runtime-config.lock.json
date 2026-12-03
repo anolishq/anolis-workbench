@@ -14,8 +14,8 @@
       "asset": "anolis-0.18.0-runtime-config-schema.tar.gz",
       "manifest_asset": "runtime-config-schema-manifest.json"
     },
-    "schema_sha256": "d20ce3df445cac0a1a3512c6b58c0a9e0136387d72070c738bc75003fb984460",
-    "asset_sha256": "04114ebedd3bc1948c117821d0f684924406db78a4937d0580af4e8fa0d58b2f"
+    "schema_sha256": "4b1a07953f4987f7dcf9e8c7a9bcd4db2cb313d7899542e39e3f869940946818",
+    "asset_sha256": "0056c19ec1c2547eeee909ac69ae5ad9751975ff58fe18d34b1bfdde28a653d0"
   },
-  "synced_at_utc": "2026-11-15T12:35:15Z"
+  "synced_at_utc": "2026-12-03T10:47:27Z"
 }
