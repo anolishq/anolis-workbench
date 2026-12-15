@@ -43,6 +43,11 @@
       "matchPackageNames": ["@playwright/test", "mcr.microsoft.com/playwright"]
     },
     {
+      "description": "Let the Playwright image join its group. The shared preset holds github-actions updates, this image included, for minimumReleaseAge 3 days, and that check needs a release timestamp: the docker datasource has one only on Docker Hub, so an mcr.microsoft.com tag is never old enough and Renovate drops it from the group, which then moves @playwright/test alone. @playwright/test keeps its own 3-day soak, so the image can open the group PR first; that PR fails test_ci_playwright_image.py, and so does not automerge, until @playwright/test passes its soak and joins it. @playwright/test is pinned exactly in frontend/package.json so lock file maintenance cannot move it either. See anolishq/anolis-workbench#1009.",
+      "matchPackageNames": ["mcr.microsoft.com/playwright"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
       "description": "Group Tauri ecosystem updates",
       "matchManagers": ["cargo"],
       "groupName": "tauri",
