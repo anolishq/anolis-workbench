@@ -46,6 +46,15 @@ Upgrade notes:
   project document key it is stored under, and an example of a valid path,
   instead of "set it in the project's paths". Preflight does not yet say that
   a hardware project cannot dev-launch on a host without its bus (#573).
+- **A provider form's "+ Add" buttons are told apart, and its address box says
+  what it takes.** Each list's button is named for its list ("Add to Manual
+  addresses", "Add to devices") instead of every one reading "+ Add" to a screen
+  reader, and an empty address box suggests `0x0A` or a decimal such as `10`
+  (#600).
+- **The topbar runtime indicator no longer colours normal states.** Running
+  was green and Stopped was red, which disagreed with the grey OK badges. Both
+  are now neutral. A fault is not coloured here yet, because the topbar's
+  status carries no fault state (#570).
 - **An install made while the workbench runs reaches Operate.** The
   workbench imported the project install.sh put under `/opt/anolis` only when
   it started, so after an upgrade Operate kept the old panel, its fields read
