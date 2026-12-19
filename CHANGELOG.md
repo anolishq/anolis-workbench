@@ -40,6 +40,11 @@ Upgrade notes:
 
 ### Fixed
 
+- **A provider form's "+ Add" buttons are told apart, and its address box says
+  what it takes.** Each list's button is named for its list ("Add to Manual
+  addresses", "Add to devices") instead of every one reading "+ Add" to a screen
+  reader, and an empty address box suggests `0x0A` or a decimal such as `10`
+  (#600).
 - **An install made while the workbench runs reaches Operate.** The
   workbench imported the project install.sh put under `/opt/anolis` only when
   it started, so after an upgrade Operate kept the old panel, its fields read
