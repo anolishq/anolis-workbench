@@ -142,25 +142,17 @@ body {
   opacity: 0.45;
 }
 
+/* Running and Stopped are both normal states, so the pill stays neutral; colour
+   is reserved for a fault (#570), as for .badge.ok. */
 .runtime-indicator {
   justify-self: end;
   border-radius: 999px;
   border: 1px solid #4b5563;
+  background: #1f2937;
+  color: #e5e7eb;
   padding: 6px 12px;
   font-size: 12px;
   font-weight: 600;
-}
-
-.runtime-indicator.running {
-  color: #dcfce7;
-  border-color: #166534;
-  background: #14532d;
-}
-
-.runtime-indicator.stopped {
-  color: #fecaca;
-  border-color: #7f1d1d;
-  background: #450a0a;
 }
 
 /* Svelte renders this element only when dirty=true, so no display:none needed */

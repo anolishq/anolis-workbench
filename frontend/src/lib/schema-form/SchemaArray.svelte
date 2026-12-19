@@ -13,6 +13,7 @@
     labelFor,
     mergeUnique,
     parseI2c,
+    placeholderFor,
     properties,
     resolveConditionals,
     uniqueViolations,
@@ -165,7 +166,12 @@
         Import from devices
       </button>
     {/if}
-    <button type="button" class="btn-small" onclick={objectMode ? addObjectItem : addScalarItem}>
+    <button
+      type="button"
+      class="btn-small"
+      aria-label={`Add to ${label}`}
+      onclick={objectMode ? addObjectItem : addScalarItem}
+    >
       + Add
     </button>
   </div>
@@ -215,6 +221,10 @@
           type="text"
           spellcheck="false"
           style="font-family:monospace"
+          aria-label={`${label}, entry ${index + 1}`}
+          placeholder={items && isI2cField(items)
+            ? (placeholderFor(items) ?? "e.g. 0x0A, or decimal like 10")
+            : undefined}
           value={entry === undefined || entry === null ? "" : String(entry)}
           onchange={(e: Event) => commitScalarItem(index, inputTarget(e).value)}
         />
