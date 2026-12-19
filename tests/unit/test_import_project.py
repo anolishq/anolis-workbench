@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import pathlib
+import re
 import shutil
 
 import pytest
@@ -170,10 +171,15 @@ def test_skew_on_an_imported_rig_is_derived_and_never_recorded(
     on a project that is read-only by design.
     """
     profile = source_dir / "machine-profile.yaml"
-    profile.write_text(
-        profile.read_text(encoding="utf-8").replace('version: "0.5.2"', 'version: "0.3.6"'),
-        encoding="utf-8",
-    )
+    text = profile.read_text(encoding="utf-8").replace('version: "0.5.2"', 'version: "0.3.6"')
+    # Pin ezo at whatever the workbench packages, so the "matching pin stays
+    # quiet" case below holds across ezo schema syncs. Assert the substitution
+    # landed: a silent no-op would leave a stale pin and a misleading failure.
+    ezo_version = (provider_schemas.get_envelope("ezo") or {}).get("provider_version")
+    assert ezo_version
+    text, replaced = re.subn(r'(repo: anolishq/anolis-provider-ezo\n\s+version: )"[^"]*"', rf'\1"{ezo_version}"', text)
+    assert replaced == 1, "the fixture's ezo components pin was not found"
+    profile.write_text(text, encoding="utf-8")
 
     _, warnings = projects.import_project(str(source_dir), "rig-a")
     assert not any("pinned at" in w for w in warnings), warnings
