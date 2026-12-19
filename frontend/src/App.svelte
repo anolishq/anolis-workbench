@@ -392,6 +392,18 @@
         ? "Stopped"
         : "Checking runtime…"}
   </div>
+
+  <!-- target="_blank" is what the desktop app's shell plugin hands to the
+       system browser; without it the docs would replace the app. -->
+  <a
+    class="topbar-link"
+    href="https://anolishq.github.io/repos/anolis-workbench/"
+    target="_blank"
+    rel="noopener noreferrer"
+    title="Workbench documentation (opens in your browser)"
+  >
+    Help
+  </a>
 </header>
 
 {#if crossProjectBanner}

@@ -38,6 +38,11 @@ Upgrade notes:
   `anolis-workbench`, no longer stops the machine. Stop it from Commission,
   or from the next workbench start.
 
+### Added
+
+- **A Help link in the top bar** opens the workbench documentation in the
+  browser (#577).
+
 ### Fixed
 
 - **A launch refused for a missing executable says which field to set.**
