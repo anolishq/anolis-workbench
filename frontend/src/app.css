@@ -57,7 +57,7 @@ body {
   inset: 0 0 auto 0;
   height: var(--topbar-height);
   display: grid;
-  grid-template-columns: auto auto 1fr auto;
+  grid-template-columns: auto auto 1fr auto auto;
   align-items: center;
   gap: 12px;
   padding: 0 16px;
@@ -78,6 +78,11 @@ body {
 
 .ghost-btn:hover {
   border-color: #6b7280;
+}
+
+.topbar-link {
+  color: var(--text-inverse);
+  font-size: 13px;
 }
 
 .topbar-label {
