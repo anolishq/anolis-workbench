@@ -40,6 +40,12 @@ Upgrade notes:
 
 ### Fixed
 
+- **A launch refused for a missing executable says which field to set.**
+  The message for a provider, or for the runtime, now names the field as
+  Compose labels it ("Executable path", "Runtime executable path"), the
+  project document key it is stored under, and an example of a valid path,
+  instead of "set it in the project's paths". Preflight does not yet say that
+  a hardware project cannot dev-launch on a host without its bus (#573).
 - **A provider form's "+ Add" buttons are told apart, and its address box says
   what it takes.** Each list's button is named for its list ("Add to Manual
   addresses", "Add to devices") instead of every one reading "+ Add" to a screen
