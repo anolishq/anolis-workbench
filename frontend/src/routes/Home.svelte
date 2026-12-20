@@ -1,5 +1,6 @@
 <script lang="ts">
   import ConfirmModal from "../lib/ConfirmModal.svelte";
+  import ProjectActions from "../lib/ProjectActions.svelte";
   import { ApiResponseError, fetchJson } from "../lib/api";
   import { folderUpload } from "../lib/folder-upload";
   import {
@@ -312,6 +313,15 @@
                     imported
                   </span>{/if}
               </span>
+              <ProjectActions
+                {project}
+                installed={project === installed}
+                running={Boolean(runtimeStatus?.running) &&
+                  !runtimeStatus?.external &&
+                  runtimeStatus?.active_project === project.name}
+                {onNavigate}
+                {onProjectsRefreshed}
+              />
               <button
                 type="button"
                 class="btn-secondary btn-sm"

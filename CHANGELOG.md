@@ -40,6 +40,13 @@ Upgrade notes:
 
 ### Added
 
+- **Projects can be renamed, copied and deleted from Home (#579).** "Edit a copy"
+  turns an imported project into one the workbench can edit, under its own machine
+  ID. Every setting is kept, but comments in the config files are not: the import
+  keeps them. Deleting a project made in the workbench asks for its name. The
+  project installed on this machine can be copied, not renamed or deleted, because
+  the workbench imports it again at every start. An import that fell behind its
+  source can now be deleted and imported again (#558).
 - **A Help link in the top bar** opens the workbench documentation in the
   browser (#577).
 

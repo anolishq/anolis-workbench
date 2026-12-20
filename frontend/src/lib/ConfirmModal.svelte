@@ -1,10 +1,14 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
+
   let {
     open = false,
     title = "Confirm",
     message = "",
     confirmLabel = "Continue",
     cancelLabel = "Cancel",
+    confirmDisabled = false,
+    children,
     onConfirm,
     onCancel,
   }: {
@@ -13,6 +17,9 @@
     message?: string;
     confirmLabel?: string;
     cancelLabel?: string;
+    confirmDisabled?: boolean;
+    /** Content in place of `message`. */
+    children?: Snippet;
     onConfirm: () => void;
     onCancel: () => void;
   } = $props();
@@ -21,10 +28,13 @@
     if (event.target === event.currentTarget) onCancel();
   }
 
-  function handleBackdropKeydown(event: KeyboardEvent): void {
-    if (event.key === "Escape") onCancel();
+  // On the window, since focus leaves the dialog when its button is disabled.
+  function handleKeydown(event: KeyboardEvent): void {
+    if (open && event.key === "Escape") onCancel();
   }
 </script>
+
+<svelte:window onkeydown={handleKeydown} />
 
 {#if open}
   <div
@@ -32,14 +42,15 @@
     role="presentation"
     tabindex="-1"
     onclick={handleBackdropClick}
-    onkeydown={handleBackdropKeydown}
   >
     <div class="confirm-modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
       <h2 id="confirm-title">{title}</h2>
-      <p>{message}</p>
+      {#if children}{@render children()}{:else}<p>{message}</p>{/if}
       <div class="confirm-modal-actions">
         <button type="button" class="btn-secondary" onclick={onCancel}>{cancelLabel}</button>
-        <button type="button" class="btn-primary" onclick={onConfirm}>{confirmLabel}</button>
+        <button type="button" class="btn-primary" disabled={confirmDisabled} onclick={onConfirm}>
+          {confirmLabel}
+        </button>
       </div>
     </div>
   </div>
@@ -58,6 +69,10 @@
 
   .confirm-modal-card {
     width: min(460px, 100%);
+    /* Clear of the page header, which stays above the backdrop. */
+    max-height: calc(100vh - 136px);
+    overflow-y: auto;
+    color: var(--text-primary);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--bg-surface);
@@ -70,9 +85,8 @@
     font-size: 16px;
   }
 
-  .confirm-modal-card p {
-    margin: 0;
-    color: var(--text-primary);
+  .confirm-modal-card :global(p) {
+    margin: 0 0 8px;
     line-height: 1.45;
   }
 

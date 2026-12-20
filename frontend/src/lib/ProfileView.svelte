@@ -39,13 +39,16 @@
   {#if installedFrom}
     <div class="workspace-advisory" data-testid="installed-project-advisory">
       This is the project installed on this machine. The workbench imports it again from
-      <code>{installedFrom}</code> each time it starts and after each install, so it always matches what
-      is installed and is read-only here: change it in its source repository and redeploy.
+      <code>{installedFrom}</code> each time it starts and after each install, so it always matches
+      what is installed and is read-only here: change it in its source repository and redeploy, or
+      use
+      <strong>Edit a copy</strong> on the project list.
     </div>
   {:else}
     <div class="workspace-advisory">
       This project was imported from a machine profile and is carried <strong>verbatim</strong>: the
-      workbench never rewrites it. Edit it in its source repository and re-import.
+      workbench never rewrites it. Edit it in its source repository, then delete this project and
+      import it again, or use <strong>Edit a copy</strong> on the project list.
       {#if importedFrom}
         <div><code>{importedFrom}</code></div>
       {/if}
