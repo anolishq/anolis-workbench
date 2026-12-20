@@ -433,16 +433,17 @@ def _recording_urlopen(monkeypatch: pytest.MonkeyPatch, refuse: tuple[str, ...] 
     return urls
 
 
-def test_a_stop_reads_no_project(monkeypatch) -> None:
+@pytest.mark.parametrize("path", ["/v0/estop", "/v0/software-stop"])
+def test_a_stop_reads_no_project(path: str, monkeypatch) -> None:
     _running_on(monkeypatch, 8085)
     assert operate._runtime_base()[0] == "http://127.0.0.1:8085"  # an Operate poll
     _forbid_lookups(monkeypatch)
     urls = _recording_urlopen(monkeypatch)
 
     handler = _FakeHandler()
-    operate.proxy_runtime(handler, "POST", "/v0/estop")
+    operate.proxy_runtime(handler, "POST", path)
 
-    assert urls == ["http://127.0.0.1:8085/v0/estop"]
+    assert urls == [f"http://127.0.0.1:8085{path}"]
     assert handler.sent_status == 200
 
 
@@ -504,7 +505,15 @@ def test_a_stop_follows_the_override(monkeypatch) -> None:
     assert urls == ["http://192.0.2.10:8080/v0/estop"]
 
 
-@pytest.mark.parametrize(("method", "path"), [("GET", "/v0/runtime/status"), ("POST", "/v0/estop/clear")])
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/v0/runtime/status"),
+        ("POST", "/v0/estop/clear"),
+        ("POST", "/v0/software-stop/clear"),
+        ("GET", "/v0/software-stop"),
+    ],
+)
 def test_other_requests_resolve_the_target_each_time(method: str, path: str, monkeypatch) -> None:
     _running_on(monkeypatch, 8085)
     operate._runtime_base()

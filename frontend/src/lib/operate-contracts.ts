@@ -55,12 +55,13 @@ export function modeTargets(current: string): RuntimeMode[] {
 }
 
 /**
- * The text for a failed call. A call the e-stop latch refused names the runtime
- * endpoint that releases it; Operate has a control for that (wb#692).
+ * The text for a failed call. A call the software stop's latch refused names the
+ * runtime endpoint that releases it; Operate has a control for that (wb#692).
+ * Runtimes before the rename call that latch an e-stop (anolis#485).
  */
 export function callErrorText(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
-  if (message.startsWith("Actuation latched by e-stop")) {
+  if (/^Actuation latched by (e-stop|the software stop)/.test(message)) {
     return "Refused: the software stop latch holds actuation. Clear it with Clear latch… above.";
   }
   return `Error: ${message}`;

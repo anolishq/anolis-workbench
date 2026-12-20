@@ -261,9 +261,14 @@ def _unauthorized_body(token_sent: bool) -> bytes:
     return json.dumps({"status": {"code": "UNAUTHENTICATED", "message": message}}).encode("utf-8")
 
 
+# The runtime's software stop. /v0/estop is its older name, kept as an alias
+# (anolishq/anolis#485).
+_STOP_PATHS = ("/v0/software-stop", "/v0/estop")
+
+
 def proxy_runtime(handler, method: str, raw_path: str) -> None:
     global _resolved
-    is_stop = method == "POST" and raw_path.split("?")[0] == "/v0/estop"
+    is_stop = method == "POST" and raw_path.split("?")[0] in _STOP_PATHS
     remembered = _last_target if is_stop and not runtime_url_override() else None
     if remembered is not None:
         runtime_base = remembered

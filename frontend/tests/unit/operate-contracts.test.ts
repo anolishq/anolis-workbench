@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   argAllowedValues,
+  callErrorText,
   checkAllowedValue,
   coerceParameterValue,
   formatDuration,
@@ -1400,5 +1401,20 @@ describe("watchdogTrippedDevices with an old reading (wb#809)", () => {
 
   it("notes the age of each tripped device whose reading is not current", () => {
     expect(watchdogTripStaleNotes(providers)).toEqual({ "bread0/dcmt0": "last good read 600 s ago" });
+  });
+});
+
+describe("callErrorText", () => {
+  it.each([
+    "Actuation latched by e-stop (POST /v0/estop/clear to release)",
+    "Actuation latched by the software stop (POST /v0/software-stop/clear to release)",
+  ])("points at Clear latch, whichever name the runtime uses: %s", (message) => {
+    expect(callErrorText(new Error(message))).toBe(
+      "Refused: the software stop latch holds actuation. Clear it with Clear latch… above.",
+    );
+  });
+
+  it("passes on any other error", () => {
+    expect(callErrorText(new Error("no such device"))).toBe("Error: no such device");
   });
 });

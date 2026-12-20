@@ -40,6 +40,12 @@ Upgrade notes:
 
 ### Added
 
+- **The workbench understands the runtime's new name for the software stop.** The
+  runtime is renaming `POST /v0/estop` to `POST /v0/software-stop`, and the old
+  path stays as an alias (anolishq/anolis#485). The proxy sends either one to the
+  runtime it last reached, without looking up the project first. A call the latch
+  refuses points at "Clear latch…" under either wording. Operate still calls
+  `/v0/estop`, which every supported runtime answers.
 - **Projects can be renamed, copied and deleted from Home (#579).** "Edit a copy"
   turns an imported project into one the workbench can edit, under its own machine
   ID. Every setting is kept, but comments in the config files are not: the import
