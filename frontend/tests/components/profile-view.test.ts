@@ -19,13 +19,13 @@ describe("ProfileView.svelte — the installed machine's project (#722)", () => 
     expect(screen.getByTestId("installed-project-advisory")).toHaveTextContent(
       "imports it again from /opt/anolis each time it starts",
     );
-    expect(screen.queryByText(/re-import/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/import it again/)).not.toBeInTheDocument();
   });
 
-  it("keeps the re-import advice for a project the user imported", () => {
+  it("says to delete and import again for a project the user imported", () => {
     render(ProfileView, { props: { doc: doc({ imported_from: "/home/me/rig" }) } });
 
     expect(screen.queryByTestId("installed-project-advisory")).not.toBeInTheDocument();
-    expect(screen.getByText(/re-import/)).toBeInTheDocument();
+    expect(screen.getByText(/delete this project and import it again/)).toBeInTheDocument();
   });
 });
