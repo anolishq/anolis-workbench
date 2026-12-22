@@ -707,3 +707,101 @@ def test_a_duplicate_of_an_onboarding_project_is_the_users(
 
     assert _created_by(_systems_root / "my-copy") is None
     assert _created_by(project_dir) == "onboarding"
+
+
+def _runtime_texts(project_name: str) -> dict[str, str]:
+    pdir = projects.project_dir(project_name)
+    profile = machine_profile.load_profile(pdir)
+    return {variant: (pdir / rel).read_text(encoding="utf-8") for variant, rel in profile["runtime_profiles"].items()}
+
+
+def test_a_new_project_is_named_after_its_machine_id(_systems_root: pathlib.Path) -> None:
+    """runtime.name is the machine's identity in telemetry and run ids (anolis#509).
+    The template's own name would give every project made from it the same one."""
+    projects.create_project_from_template("Rig_A", "sim-quickstart")
+
+    texts = _runtime_texts("Rig_A")
+    assert texts
+    for variant, text in texts.items():
+        assert yaml.safe_load(text)["runtime"]["name"] == "rig-a", variant
+    assert projects.get_project("Rig_A")["variants"][canonical.MANUAL_VARIANT]["runtime"]["name"] == "rig-a"
+
+
+def test_naming_a_new_project_keeps_the_template_comments(_systems_root: pathlib.Path) -> None:
+    template_text = (
+        projects.TEMPLATES_ROOT / "sim-quickstart" / canonical.variant_relpath(canonical.MANUAL_VARIANT)
+    ).read_text(encoding="utf-8")
+    comments = [line for line in template_text.splitlines() if line.lstrip().startswith("#")]
+    assert comments, "the template has no comment to keep"
+
+    projects.create_project_from_template("rig", "sim-quickstart")
+
+    text = _runtime_texts("rig")[canonical.MANUAL_VARIANT]
+    assert [line for line in text.splitlines() if line.lstrip().startswith("#")] == comments
+
+
+def test_a_numeric_machine_id_stays_a_string_name_and_keeps_the_comments(_systems_root: pathlib.Path) -> None:
+    """Written bare, `2024` would read back as a number: the line edit would then
+    fail its parse check and the comments would go with the re-dump."""
+    projects.create_project_from_template("2024", "sim-quickstart")
+
+    text = _runtime_texts("2024")[canonical.MANUAL_VARIANT]
+    name = yaml.safe_load(text)["runtime"]["name"]
+    assert name == "2024"
+    assert isinstance(name, str)
+    assert any(line.lstrip().startswith("#") for line in text.splitlines())
+
+
+def _one_variant_project(root: pathlib.Path, runtime_text: str) -> pathlib.Path:
+    rel = canonical.variant_relpath(canonical.MANUAL_VARIANT)
+    (root / rel).parent.mkdir(parents=True)
+    (root / rel).write_text(runtime_text, encoding="utf-8")
+    (root / machine_profile.PROFILE_FILENAME).write_text(
+        yaml.safe_dump({"machine_id": "rig", "runtime_profiles": {canonical.MANUAL_VARIANT: rel}}), encoding="utf-8"
+    )
+    return root / rel
+
+
+def test_a_name_the_line_edit_cannot_reach_is_still_set(tmp_path: pathlib.Path) -> None:
+    """A flow-style runtime block has no `name:` line to edit, so the parse check
+    fails and the document is written out again with only runtime.name changed."""
+    path = _one_variant_project(tmp_path, "runtime: {name: old, shutdown_timeout_ms: 2000}\nhttp:\n  port: 8080\n")
+
+    canonical.set_runtime_name(tmp_path, "rig")
+
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == {
+        "runtime": {"name": "rig", "shutdown_timeout_ms": 2000},
+        "http": {"port": 8080},
+    }
+
+
+def test_a_nested_name_under_runtime_is_left_alone(tmp_path: pathlib.Path) -> None:
+    path = _one_variant_project(tmp_path, "# a rig\nruntime:\n  labels:\n    name: keep-me\n  name: old\n")
+
+    canonical.set_runtime_name(tmp_path, "rig")
+
+    assert path.read_text(encoding="utf-8") == "# a rig\nruntime:\n  labels:\n    name: keep-me\n  name: rig\n"
+
+
+def test_a_comment_on_the_name_line_is_kept(tmp_path: pathlib.Path) -> None:
+    path = _one_variant_project(tmp_path, "runtime:\n  name: anolis-main  # the machine\n  shutdown_timeout_ms: 2000\n")
+
+    canonical.set_runtime_name(tmp_path, "rig")
+
+    assert path.read_text(encoding="utf-8") == "runtime:\n  name: rig  # the machine\n  shutdown_timeout_ms: 2000\n"
+
+
+def test_an_aliased_runtime_block_does_not_rename_its_anchor(tmp_path: pathlib.Path) -> None:
+    path = _one_variant_project(tmp_path, "base: &b\n  name: old\nruntime: *b\n")
+
+    canonical.set_runtime_name(tmp_path, "rig")
+
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == {"base": {"name": "old"}, "runtime": {"name": "rig"}}
+
+
+def test_a_variant_without_a_runtime_section_gets_a_name(tmp_path: pathlib.Path) -> None:
+    path = _one_variant_project(tmp_path, "http:\n  port: 8080\n")
+
+    canonical.set_runtime_name(tmp_path, "rig")
+
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == {"http": {"port": 8080}, "runtime": {"name": "rig"}}
