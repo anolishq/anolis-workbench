@@ -752,22 +752,56 @@ def test_a_numeric_machine_id_stays_a_string_name_and_keeps_the_comments(_system
     assert any(line.lstrip().startswith("#") for line in text.splitlines())
 
 
-def test_a_name_the_line_edit_cannot_reach_is_still_set(tmp_path: pathlib.Path) -> None:
-    """A `name:` nested under another runtime key comes first here, so the line
-    edit would change the wrong one. The parse check catches it and the document
-    is written out again with only runtime.name changed."""
+def _one_variant_project(root: pathlib.Path, runtime_text: str) -> pathlib.Path:
     rel = canonical.variant_relpath(canonical.MANUAL_VARIANT)
-    (tmp_path / rel).parent.mkdir(parents=True)
-    (tmp_path / rel).write_text(
-        "runtime:\n  labels:\n    name: keep-me\n  name: old\nhttp:\n  port: 8080\n", encoding="utf-8"
-    )
-    (tmp_path / machine_profile.PROFILE_FILENAME).write_text(
+    (root / rel).parent.mkdir(parents=True)
+    (root / rel).write_text(runtime_text, encoding="utf-8")
+    (root / machine_profile.PROFILE_FILENAME).write_text(
         yaml.safe_dump({"machine_id": "rig", "runtime_profiles": {canonical.MANUAL_VARIANT: rel}}), encoding="utf-8"
     )
+    return root / rel
+
+
+def test_a_name_the_line_edit_cannot_reach_is_still_set(tmp_path: pathlib.Path) -> None:
+    """A flow-style runtime block has no `name:` line to edit, so the parse check
+    fails and the document is written out again with only runtime.name changed."""
+    path = _one_variant_project(tmp_path, "runtime: {name: old, shutdown_timeout_ms: 2000}\nhttp:\n  port: 8080\n")
 
     canonical.set_runtime_name(tmp_path, "rig")
 
-    assert yaml.safe_load((tmp_path / rel).read_text(encoding="utf-8")) == {
-        "runtime": {"labels": {"name": "keep-me"}, "name": "rig"},
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == {
+        "runtime": {"name": "rig", "shutdown_timeout_ms": 2000},
         "http": {"port": 8080},
     }
+
+
+def test_a_nested_name_under_runtime_is_left_alone(tmp_path: pathlib.Path) -> None:
+    path = _one_variant_project(tmp_path, "# a rig\nruntime:\n  labels:\n    name: keep-me\n  name: old\n")
+
+    canonical.set_runtime_name(tmp_path, "rig")
+
+    assert path.read_text(encoding="utf-8") == "# a rig\nruntime:\n  labels:\n    name: keep-me\n  name: rig\n"
+
+
+def test_a_comment_on_the_name_line_is_kept(tmp_path: pathlib.Path) -> None:
+    path = _one_variant_project(tmp_path, "runtime:\n  name: anolis-main  # the machine\n  shutdown_timeout_ms: 2000\n")
+
+    canonical.set_runtime_name(tmp_path, "rig")
+
+    assert path.read_text(encoding="utf-8") == "runtime:\n  name: rig  # the machine\n  shutdown_timeout_ms: 2000\n"
+
+
+def test_an_aliased_runtime_block_does_not_rename_its_anchor(tmp_path: pathlib.Path) -> None:
+    path = _one_variant_project(tmp_path, "base: &b\n  name: old\nruntime: *b\n")
+
+    canonical.set_runtime_name(tmp_path, "rig")
+
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == {"base": {"name": "old"}, "runtime": {"name": "rig"}}
+
+
+def test_a_variant_without_a_runtime_section_gets_a_name(tmp_path: pathlib.Path) -> None:
+    path = _one_variant_project(tmp_path, "http:\n  port: 8080\n")
+
+    canonical.set_runtime_name(tmp_path, "rig")
+
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == {"http": {"port": 8080}, "runtime": {"name": "rig"}}
