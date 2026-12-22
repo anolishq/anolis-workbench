@@ -776,3 +776,43 @@ def retarget_project(project_dir: Path, new_machine_id: str) -> None:
 
     profile["machine_id"] = new_machine_id
     _write_yaml_atomic(project_dir / machine_profile.PROFILE_FILENAME, profile)
+
+
+_RUNTIME_NAME_RE = re.compile(r"^(runtime:[ \t]*\n(?:(?:[ \t]+.*)?\n)*?[ \t]+name:)[^\n]*", re.MULTILINE)
+
+
+def set_runtime_name(project_dir: Path, name: str) -> None:
+    """Set `runtime.name` in every runtime variant of a project.
+
+    The name is the machine's identity in telemetry and run ids (anolis#509),
+    so a project made from a template must not keep the template's. The line is
+    edited in place, as retarget_project edits paths, so the template's
+    comments stay. If the edited text does not parse to the same document with
+    only the name changed, the document is written out again instead.
+    """
+    scalar = yaml.safe_dump(name, default_flow_style=True).splitlines()[0]
+    profile = machine_profile.load_profile(project_dir)
+    runtime_profiles = profile.get("runtime_profiles")
+    if not isinstance(runtime_profiles, dict):
+        return
+    for rel in runtime_profiles.values():
+        if not isinstance(rel, str) or machine_profile.containment_error(rel) is not None:
+            continue
+        path = project_dir / rel
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        document = yaml.safe_load(text)
+        if not isinstance(document, dict) or not isinstance(document.get("runtime"), dict):
+            continue
+        expected = copy.deepcopy(document)
+        expected["runtime"]["name"] = name
+        rewritten = _RUNTIME_NAME_RE.sub(lambda m: f"{m.group(1)} {scalar}", text, count=1)
+        try:
+            edited = yaml.safe_load(rewritten)
+        except yaml.YAMLError:
+            edited = None
+        if edited != expected:
+            rewritten = yaml.safe_dump(expected, sort_keys=False)
+        if rewritten != text:
+            _write_text_atomic(path, rewritten)

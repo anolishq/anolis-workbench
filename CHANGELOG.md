@@ -52,6 +52,12 @@ Upgrade notes:
 
 ### Fixed
 
+- **A new project is named after its machine.** A project created from a
+  template sets `runtime.name` to its `machine_id` in every runtime variant.
+  It used to keep the template's `anolis-main`, so every project made from
+  `sim-quickstart` wrote telemetry and started run ids under the same name
+  (anolishq/anolis#509). Existing projects keep their name, and a copy still
+  keeps its source's.
 - **A launch refused for a missing executable says which field to set.**
   The message for a provider, or for the runtime, now names the field as
   Compose labels it ("Executable path", "Runtime executable path"), the

@@ -707,3 +707,67 @@ def test_a_duplicate_of_an_onboarding_project_is_the_users(
 
     assert _created_by(_systems_root / "my-copy") is None
     assert _created_by(project_dir) == "onboarding"
+
+
+def _runtime_texts(project_name: str) -> dict[str, str]:
+    pdir = projects.project_dir(project_name)
+    profile = machine_profile.load_profile(pdir)
+    return {variant: (pdir / rel).read_text(encoding="utf-8") for variant, rel in profile["runtime_profiles"].items()}
+
+
+def test_a_new_project_is_named_after_its_machine_id(_systems_root: pathlib.Path) -> None:
+    """runtime.name is the machine's identity in telemetry and run ids (anolis#509).
+    The template's own name would give every project made from it the same one."""
+    projects.create_project_from_template("Rig_A", "sim-quickstart")
+
+    texts = _runtime_texts("Rig_A")
+    assert texts
+    for variant, text in texts.items():
+        assert yaml.safe_load(text)["runtime"]["name"] == "rig-a", variant
+    assert projects.get_project("Rig_A")["variants"][canonical.MANUAL_VARIANT]["runtime"]["name"] == "rig-a"
+
+
+def test_naming_a_new_project_keeps_the_template_comments(_systems_root: pathlib.Path) -> None:
+    template_text = (
+        projects.TEMPLATES_ROOT / "sim-quickstart" / canonical.variant_relpath(canonical.MANUAL_VARIANT)
+    ).read_text(encoding="utf-8")
+    comments = [line for line in template_text.splitlines() if line.lstrip().startswith("#")]
+    assert comments, "the template has no comment to keep"
+
+    projects.create_project_from_template("rig", "sim-quickstart")
+
+    text = _runtime_texts("rig")[canonical.MANUAL_VARIANT]
+    assert [line for line in text.splitlines() if line.lstrip().startswith("#")] == comments
+
+
+def test_a_numeric_machine_id_stays_a_string_name_and_keeps_the_comments(_systems_root: pathlib.Path) -> None:
+    """Written bare, `2024` would read back as a number: the line edit would then
+    fail its parse check and the comments would go with the re-dump."""
+    projects.create_project_from_template("2024", "sim-quickstart")
+
+    text = _runtime_texts("2024")[canonical.MANUAL_VARIANT]
+    name = yaml.safe_load(text)["runtime"]["name"]
+    assert name == "2024"
+    assert isinstance(name, str)
+    assert any(line.lstrip().startswith("#") for line in text.splitlines())
+
+
+def test_a_name_the_line_edit_cannot_reach_is_still_set(tmp_path: pathlib.Path) -> None:
+    """A `name:` nested under another runtime key comes first here, so the line
+    edit would change the wrong one. The parse check catches it and the document
+    is written out again with only runtime.name changed."""
+    rel = canonical.variant_relpath(canonical.MANUAL_VARIANT)
+    (tmp_path / rel).parent.mkdir(parents=True)
+    (tmp_path / rel).write_text(
+        "runtime:\n  labels:\n    name: keep-me\n  name: old\nhttp:\n  port: 8080\n", encoding="utf-8"
+    )
+    (tmp_path / machine_profile.PROFILE_FILENAME).write_text(
+        yaml.safe_dump({"machine_id": "rig", "runtime_profiles": {canonical.MANUAL_VARIANT: rel}}), encoding="utf-8"
+    )
+
+    canonical.set_runtime_name(tmp_path, "rig")
+
+    assert yaml.safe_load((tmp_path / rel).read_text(encoding="utf-8")) == {
+        "runtime": {"labels": {"name": "keep-me"}, "name": "rig"},
+        "http": {"port": 8080},
+    }

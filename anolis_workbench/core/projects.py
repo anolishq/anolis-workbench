@@ -897,6 +897,7 @@ def create_project_from_template(name: str, template: str) -> dict:
 
         machine_id = canonical.machine_id_from_name(name)
         canonical.retarget_project(pdir, machine_id)
+        canonical.set_runtime_name(pdir, machine_id)
 
         profile = machine_profile.load_profile(pdir)
         profile["display_name"] = name
