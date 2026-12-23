@@ -383,14 +383,17 @@
   <div
     id="runtime-indicator"
     class="runtime-indicator"
-    class:running={running && Boolean(runningProject)}
-    class:stopped={statusSettled && !(running && Boolean(runningProject))}
+    class:running
+    class:stopped={statusSettled && !running}
   >
+    <!-- Running with no project: nothing ties the runtime to one (#559). -->
     {running && runningProject
       ? `Running: ${runningProject}`
-      : statusSettled
-        ? "Stopped"
-        : "Checking runtime…"}
+      : running
+        ? "A runtime is running"
+        : statusSettled
+          ? "Stopped"
+          : "Checking runtime…"}
   </div>
 
   <!-- target="_blank" is what the desktop app's shell plugin hands to the

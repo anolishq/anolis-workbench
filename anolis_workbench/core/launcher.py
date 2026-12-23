@@ -76,6 +76,7 @@ def get_status() -> dict:
         # A runtime the workbench did not launch, such as the systemd service
         # install.sh installs: its own Stop and Restart cannot reach it (wb#581).
         "external": bool(runtime.get("external")),
+        **({"untied_runtime": runtime["untied_runtime"]} if runtime.get("untied_runtime") else {}),
     }
 
 
@@ -309,24 +310,44 @@ def _discover_external_runtime() -> dict | None:
 
     The probe runs on every call, so a runtime that stops or starts shows at
     once; only the ports to probe are kept between calls (wb#754).
+
+    The project the prefix's manifest names is tied to the runtime on its port
+    and probed first. Any other port that answers names its project only when
+    no other project claims that port; a shared port names none, and the
+    runtime is reported with its address alone (#559).
     """
-    for project, bind, port in _external_candidates():
+    candidates = _external_candidates()
+    for project, bind, port, tied in candidates:
+        if tied and _runtime_alive(bind, port):
+            return _external_snapshot(project)
+    probed: set[tuple[str, int]] = set()
+    for _project, bind, port, tied in candidates:
+        if tied or (bind, port) in probed:
+            continue
+        probed.add((bind, port))
         if _runtime_alive(bind, port):
-            return {
-                "running": True,
-                "project": project,
-                "pid": None,
-                "managed": False,
-                "external": True,
-            }
+            claimants = [name for name, b, p, _ in candidates if (b, p) == (bind, port)]
+            if len(claimants) == 1:
+                return _external_snapshot(claimants[0])
+            snapshot = _external_snapshot(None)
+            snapshot["untied_runtime"] = f"http://{_url_host(bind)}:{port}"
+            return snapshot
     return None
+
+
+def _url_host(bind: str) -> str:
+    return f"[{bind}]" if ":" in bind else bind
+
+
+def _external_snapshot(project: str | None) -> dict:
+    return {"running": True, "project": project, "pid": None, "managed": False, "external": True}
 
 
 # The ports _discover_external_runtime probes, with the key they were read
 # under (wb#754): (key, prefixes, candidates). Finding them loads every
 # project's document and the installed config, which on a Pi made each
 # /api/status poll 0.1-0.3 s.
-_candidates: tuple[tuple, tuple[str, ...], list[tuple[str, str, int]]] | None = None
+_candidates: tuple[tuple, tuple[str, ...], list[tuple[str, str, int, bool]]] | None = None
 
 
 def _stat(path: str) -> tuple[int, int] | None:
@@ -339,7 +360,8 @@ def _stat(path: str) -> tuple[int, int] | None:
 
 def _candidates_key(prefixes: tuple[str, ...]) -> tuple:
     """Stats of what the candidates were read from: each project's top-level
-    files and config/, and each installed prefix's runtime config."""
+    files and config/, and each installed prefix's runtime config and
+    manifest."""
     files: list[tuple] = []
     try:
         projects = sorted((e for e in os.scandir(paths_module.SYSTEMS_ROOT) if e.is_dir()), key=lambda e: e.name)
@@ -353,15 +375,17 @@ def _candidates_key(prefixes: tuple[str, ...]) -> tuple:
                 continue
             files.extend((e.path, _stat(e.path)) for e in entries)
     for prefix in prefixes:
-        path = os.path.join(prefix, "config", "runtime.yaml")
-        files.append((path, _stat(path)))
+        # manifest.json says which project the install ties (#559).
+        for path in (os.path.join(prefix, "config", "runtime.yaml"), os.path.join(prefix, "manifest.json")):
+            files.append((path, _stat(path)))
     return tuple(files)
 
 
-def _external_candidates() -> list[tuple[str, str, int]]:
-    """(project, bind, port) for each project whose runtime would be on
+def _external_candidates() -> list[tuple[str, str, int, bool]]:
+    """(project, bind, port, tied) for each project whose runtime would be on
     loopback, in project order: the installed project where install.sh's
-    health probe looks (#722), any other at its active variant's http port."""
+    health probe looks (#722), tied to it by the install, and any other at its
+    active variant's http port, which ties nothing (#559)."""
     global _candidates
     cached = _candidates
     if cached is not None and cached[0] == _candidates_key(cached[1]):
@@ -372,9 +396,10 @@ def _external_candidates() -> list[tuple[str, str, int]]:
         _candidates = None
         return []
 
+    from anolis_workbench.core import installed_project as installed_project_module
     from anolis_workbench.core import projects as projects_module
 
-    candidates: list[tuple[str, str, int]] = []
+    candidates: list[tuple[str, str, int, bool]] = []
     prefixes: list[str] = []
     for project_dir in sorted(systems_dir.iterdir()):
         if not project_dir.is_dir():
@@ -384,7 +409,9 @@ def _external_candidates() -> list[tuple[str, str, int]]:
             prefixes.append(prefix)
         installed = installed_runtime_target(project_dir.name)
         if installed is not None:
-            candidates.append((project_dir.name, *installed))
+            # Tied only when the prefix's manifest names this project now.
+            tied = prefix is not None and installed_project_module.is_current(project_dir.name, pathlib.Path(prefix))
+            candidates.append((project_dir.name, *installed, tied))
             continue
         try:
             document = projects_module.get_project(project_dir.name)
@@ -397,7 +424,9 @@ def _external_candidates() -> list[tuple[str, str, int]]:
         if not isinstance(http, dict):
             continue
         bind = http.get("bind") or "127.0.0.1"
-        if bind in ("0.0.0.0", ""):
+        # One spelling per address, so two projects on one port are seen as
+        # sharing it whatever they wrote (#559).
+        if bind in ("0.0.0.0", "", "localhost"):
             bind = "127.0.0.1"
         # Only auto-detect a loopback-bound runtime. A non-loopback bind is a
         # remote/LAN target, reached explicitly via ANOLIS_WORKBENCH_RUNTIME_URL
@@ -407,7 +436,7 @@ def _external_candidates() -> list[tuple[str, str, int]]:
         port = http.get("port")
         if not isinstance(port, int):
             continue
-        candidates.append((project_dir.name, bind, port))
+        candidates.append((project_dir.name, bind, port, False))
     _candidates = (_candidates_key(tuple(prefixes)), tuple(prefixes), candidates)
     return candidates
 
@@ -932,6 +961,11 @@ def stop(name: str) -> None:
     """
     with _lifecycle_lock:
         current = _current_runtime_snapshot(clean_stale=False)
+        if current["running"] and current["project"] is None:
+            raise RuntimeError(
+                f"Cannot stop '{name}': the runtime running here was not started by the workbench and is "
+                "tied to no project. Stop it on the device (e.g. systemctl stop anolis-runtime)."
+            )
         if current["running"] and current["project"] != name:
             raise RuntimeError(
                 f"Cannot stop '{name}' while '{current['project']}' is running. "

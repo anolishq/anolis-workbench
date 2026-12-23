@@ -1666,14 +1666,24 @@
 
   {#if !available}
     <div class="workspace-advisory">
-      {#if running && runningProject}
-        Runtime is running for "{runningProject}", not this project.
+      {#if running}
+        {#if runningProject}
+          Runtime is running for "{runningProject}", not this project.
+        {:else}
+          <!-- Running, but more than one project claims its port and none is
+               the installed one, so it is tied to no project (#559). -->
+          <span data-testid="untied-runtime">
+            A runtime is running on this machine, but more than one project uses its port, so the
+            workbench cannot tell which project it runs. Its software stop is below; to operate it,
+            give each project its own port.
+          </span>
+        {/if}
         <!-- The /v0 proxy targets the running project's runtime, so its stop
              stays reachable here (#264). Clearing the latch belongs to that
              project's own Operate view. -->
         <!-- The stop stays offered whatever the latch reads: stopping a latched
              runtime is harmless, and a stale read must never hide it (wb#553). -->
-        {#if estop?.latched}
+        {#if estop?.latched && runningProject}
           <div class="estop-latched-banner" data-testid="other-project-latch">
             <span class="estop-latched-title">SAFE-STATE ENGAGED: actuation latched</span>
             <span class="estop-latched-meta">
@@ -1698,7 +1708,9 @@
               ? "ENGAGING…"
               : workbenchConfig?.runtime_url_override
                 ? "Software stop: configured runtime URL"
-                : `Software stop: ${runningProject}`}
+                : runningProject
+                  ? `Software stop: ${runningProject}`
+                  : "Software stop: the running runtime"}
           </button>
         </div>
         <div class="estop-disclaimer">
@@ -1722,7 +1734,9 @@
               tunnel the runtime's port (<code>
                 ssh -L 8080:127.0.0.1:8080 &lt;user&gt;@&lt;device&gt;
               </code>) and start this workbench with
-              <code>ANOLIS_WORKBENCH_RUNTIME_URL=http://127.0.0.1:8080</code>. A runtime with
+              <code>ANOLIS_WORKBENCH_RUNTIME_URL=http://127.0.0.1:8080</code>. The workbench
+              operates it as the one project here whose runtime uses that local port, so pick a port
+              no other project uses. A runtime with
               <code>auth_enabled: true</code> also needs
               <code>ANOLIS_WORKBENCH_RUNTIME_TOKEN</code>, the <code>ANOLIS_API_TOKEN</code> in
               <code>/etc/anolis/runtime.env</code> on an installed device.

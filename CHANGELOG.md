@@ -52,6 +52,14 @@ Upgrade notes:
 
 ### Fixed
 
+- A runtime the workbench did not start is named after a project only when
+  something ties it to one: the project the install prefix's manifest names,
+  or the one project that claims the port that answered (#559). It was named
+  after the first project, by name, whose port answered, so with several
+  projects on port 8080 the header named the wrong one and Compose offered to
+  save into it as the running project. A runtime on a shared port now reads
+  "A runtime is running"; Operate says why it cannot operate it, and its
+  software stop still reaches it.
 - Rollback runs with no network (#669). It runs the installed runtime's
   release of install.sh, read from the runtime's `--version` or else
   `manifest.json`, not always the latest release's, and says which. Every

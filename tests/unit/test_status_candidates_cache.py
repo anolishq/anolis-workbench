@@ -33,6 +33,7 @@ def machine(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> dict[str
     prefix = tmp_path / "opt"
     (prefix / "config").mkdir(parents=True)
     (prefix / "config" / "runtime.yaml").write_text("http: {port: 8085}\n", encoding="utf-8")
+    (prefix / "manifest.json").write_text('{"profile": "rig"}\n', encoding="utf-8")
 
     monkeypatch.setattr(paths_module, "SYSTEMS_ROOT", systems)
     monkeypatch.setattr(projects_module, "SYSTEMS_ROOT", systems)
@@ -82,7 +83,9 @@ def test_status_polls_load_the_projects_once_and_probe_every_time(machine: dict[
 
     assert machine["counts"]["project"] == 1
     assert machine["counts"]["installed_port"] == 1
-    assert machine["counts"]["probe"] == 10  # "other" and "rig", on each call
+    # "rig", the installed project, is probed first; when it answers, nothing
+    # else is (#559).
+    assert machine["counts"]["probe"] == 5
 
 
 def test_a_runtime_that_stops_shows_at_once(machine: dict[str, Any]) -> None:
@@ -100,8 +103,20 @@ def test_a_runtime_that_starts_shows_at_once(machine: dict[str, Any]) -> None:
 
     status = _status()
 
+    # Only "other" claims port 9001, so the port ties the runtime to it (#559).
     assert (status["running"], status["active_project"]) == (True, "other")
     assert machine["counts"]["project"] == 1
+
+
+def test_a_new_install_that_names_another_project_reads_the_tie_again(machine: dict[str, Any]) -> None:
+    """The manifest says which project is tied (#559): when only it changes,
+    the cached tie must not outlive it."""
+    assert _status()["active_project"] == "rig"
+    _touch(machine["prefix"] / "manifest.json", '{"profile": "someone-else"}\n')
+    machine["alive"].add(("127.0.0.1", 9001))
+    machine["alive"].discard(("127.0.0.1", 8085))
+    assert _status()["active_project"] == "other"
+    assert machine["counts"]["project"] == 2
 
 
 @pytest.mark.parametrize("change", ["a project's config", "a project's profile", "the installed config"])

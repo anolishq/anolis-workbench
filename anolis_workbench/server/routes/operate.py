@@ -104,6 +104,20 @@ def _runtime_base() -> tuple[str | None, str | None, int]:
 
     status = launcher_module.get_status()
     active_project = status.get("active_project")
+    global _last_target
+    if status.get("running") and not active_project:
+        # Running, but no project is tied to it (#559): reach it where it
+        # answered, so at least its software stop works.
+        untied = status.get("untied_runtime")
+        if isinstance(untied, str) and untied:
+            _last_target = untied
+            return untied, None, 200
+        return (
+            None,
+            "A runtime is running on this machine, but no project is tied to it. "
+            "Set ANOLIS_WORKBENCH_RUNTIME_URL to its address to operate it.",
+            503,
+        )
     if not status.get("running") or not isinstance(active_project, str) or active_project == "":
         return None, "Runtime is not running", 503
 
@@ -112,7 +126,6 @@ def _runtime_base() -> tuple[str | None, str | None, int]:
     except FileNotFoundError:
         return None, f"Running project '{active_project}' not found", 500
 
-    global _last_target
     installed = launcher_module.installed_runtime_target(active_project)
     if installed is not None:
         # The installed machine's project: install.sh's copy of the config,

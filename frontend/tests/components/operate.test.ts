@@ -678,6 +678,33 @@ describe('Operate.svelte — the software stop card shows one state (#553)', () 
   });
 });
 
+describe('Operate.svelte — a runtime tied to no project (#559)', () => {
+  it('says why it cannot be operated, and still offers its software stop', async () => {
+    const UNTIED = { running: true, active_project: null, external: true };
+    const posts: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = pathFromInput(input);
+        if (path === '/api/status') return jsonResponse(200, UNTIED);
+        if (init?.method === 'POST') {
+          posts.push(path);
+          return jsonResponse(200, { latched: true, software_safe_state: 'zero', actions: [] });
+        }
+        return jsonResponse(200, {});
+      }),
+    );
+    render(Operate, { props: { projectName: 'demo', system: createProjectDocument('demo'), runtimeStatus: UNTIED } });
+
+    expect(await screen.findByTestId('untied-runtime')).toHaveTextContent(
+      'more than one project uses its port, so the workbench cannot tell which project it runs',
+    );
+    expect(screen.queryByText('Runtime is not running for this project.')).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Software stop: the running runtime' }));
+    await waitFor(() => expect(posts).toEqual(['/v0/estop']));
+  });
+});
+
 describe('Operate.svelte — the software stop never disappears (#553)', () => {
   it('offers the stop before status answers, and shows the latch from its reply', async () => {
     vi.stubGlobal(
