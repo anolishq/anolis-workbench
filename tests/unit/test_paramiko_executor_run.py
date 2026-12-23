@@ -301,6 +301,6 @@ def test_a_hung_install_ends_the_remote_provision_job_failed(
 
     assert not thread.is_alive(), "the provision thread is still blocked"
     assert job.status == "failed"
-    assert job.error == "Command 'sudo bash /tmp/install.sh --project /tmp/rig' timed out after 1.0 seconds"
+    assert job.error == "Command 'sudo -n -- bash /tmp/install.sh --project /tmp/rig' timed out after 1.0 seconds"
     assert job.events[-1]["stage"] == "error"
     closed.assert_called_once_with()

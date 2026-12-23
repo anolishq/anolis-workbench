@@ -198,7 +198,7 @@ class TestSubprocessSSHExecutor:
         assert base == ["ssh", "-o", "BatchMode=yes", "-p", "22", "--", "pi@192.168.1.10"]
 
     def test_the_destination_follows_the_end_of_options(self) -> None:
-        base = SubprocessSSHExecutor(host="mypi", user="lab", key_file="/k", port=2222)._ssh_base(allocate_pty=True)
+        base = SubprocessSSHExecutor(host="mypi", user="lab", key_file="/k", port=2222)._ssh_base()
         assert base[-2:] == ["--", "lab@mypi"]
 
     @pytest.mark.parametrize(
@@ -228,11 +228,6 @@ class TestSubprocessSSHExecutor:
         assert "2222" in base
         assert "lab@mypi" in base
 
-    def test_ssh_base_with_pty(self) -> None:
-        executor = SubprocessSSHExecutor(host="pi", user="pi")
-        base = executor._ssh_base(allocate_pty=True)
-        assert "-t" in base
-
     @patch("subprocess.run")
     def test_run_without_sudo(self, mock_run: MagicMock) -> None:
         mock_run.return_value = MagicMock(returncode=0, stdout=b"aarch64\n", stderr=b"")
@@ -252,9 +247,10 @@ class TestSubprocessSSHExecutor:
         executor.run(["tar", "-xz"], sudo=True)
 
         call_args = mock_run.call_args[0][0]
-        assert "sudo tar -xz" in call_args[-1]
-        # PTY allocated for sudo
-        assert "-t" in call_args
+        # sudo -n fails at once where it would ask for a password, and no PTY
+        # is forced: a prompt in the captured output would hang unseen (#653).
+        assert call_args[-1] == "sudo -n -- tar -xz"
+        assert "-t" not in call_args
 
     @patch("subprocess.run")
     def test_write_file(self, mock_run: MagicMock) -> None:

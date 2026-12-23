@@ -52,6 +52,12 @@ Upgrade notes:
 
 ### Fixed
 
+- Over SSH, `anolis-provision remote`, fleet runs, `rollback --target` and
+  the workbench's remote deploy run sudo as `sudo -n`, so a target whose sudo
+  asks for a password fails at once with "sudo on the target asks for a
+  password", naming passwordless sudo as the requirement (#653). The prompt
+  went into the captured output, and the run waited unseen until its timeout:
+  1800 s for an install.
 - **A new project is named after its machine.** A project created from a
   template sets `runtime.name` to its `machine_id` in every runtime variant.
   It used to keep the template's `anolis-main`, so every project made from
