@@ -54,8 +54,9 @@ class RecordingExecutor(Executor):
     so commands holds what the deploy itself ran. test_deploy_staging.py
     covers make_private_dir and remove_private_dir."""
 
-    def __init__(self, returncode: int = 0) -> None:
+    def __init__(self, returncode: int = 0, stderr: str = "") -> None:
         self.returncode = returncode
+        self.stderr = stderr
         self.commands: list[dict] = []
         self.staging: list[str] = []
         self.files: dict[str, bytes] = {}
@@ -70,7 +71,7 @@ class RecordingExecutor(Executor):
 
     def run(self, cmd, *, input=None, sudo=False, timeout=None):
         self.commands.append({"cmd": list(cmd), "sudo": sudo, "timeout": timeout})
-        return RunResult(returncode=self.returncode, stdout="ok", stderr="")
+        return RunResult(returncode=self.returncode, stdout="ok", stderr=self.stderr)
 
     def write_file(self, path, data):
         self.files[path] = data
@@ -853,6 +854,17 @@ def test_run_rollback_raises_on_failure(monkeypatch: pytest.MonkeyPatch) -> None
         deploy.run_rollback(executor)
 
 
+def test_run_rollback_says_when_sudo_wants_a_password(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Over SSH sudo runs with -n, so a target that wants a password fails at
+    once; the error says what is needed, not that install.sh failed (#653)."""
+    _stub_fetch(monkeypatch)
+    executor = RecordingExecutor(returncode=1, stderr="sudo: a password is required\n")
+    with pytest.raises(deploy.DeployError) as err:
+        deploy.run_rollback(executor)
+    assert str(err.value).startswith("sudo asks for a password; install.sh --rollback did not run")
+    assert "passwordless sudo" in str(err.value)
+
+
 def test_run_rollback_reports_an_unverified_install_sh(monkeypatch: pytest.MonkeyPatch) -> None:
     _stub_fetch(monkeypatch, warning=_UNVERIFIED)
     events: list[tuple[str, str]] = []
@@ -1553,6 +1565,21 @@ def test_a_rejected_sudo_password_is_not_reported_as_an_install_failure(
     assert message.startswith("sudo rejected the password")
     assert "install.sh failed" not in message
     assert "pw-7f3c" not in message
+
+
+def test_sudo_asking_for_a_password_over_ssh_is_not_reported_as_an_install_failure(
+    project_dir: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """sudo -n refused before install.sh ran (#653)."""
+    _stub_fetch(monkeypatch)
+    executor = RecordingExecutor(returncode=1, stderr="sudo: a password is required\n")
+    with pytest.raises(deploy.DeployError) as err:
+        deploy.deploy_remote(executor=executor, project_dir=project_dir, project_name="deploy-fixture")
+
+    message = str(err.value)
+    assert message.startswith("sudo asks for a password; install.sh did not run")
+    assert "passwordless sudo" in message
+    assert "install.sh failed" not in message
 
 
 # ---------------------------------------------------------------------------

@@ -69,7 +69,9 @@ class TestParamikoSSHExecutor:
 
         executor.run(["tar", "-xz", "-C", "/usr/local"], sudo=True, timeout=300)
 
-        executor._client.exec_command.assert_called_once_with("sudo tar -xz -C /usr/local", timeout=300)
+        executor._client.exec_command.assert_called_once_with(
+            "env LC_ALL=C sudo -n -- tar -xz -C /usr/local", timeout=300
+        )
 
     @patch("anolis_workbench.core.executor.ParamikoSSHExecutor.__init__", return_value=None)
     def test_run_with_input(self, mock_init: MagicMock) -> None:

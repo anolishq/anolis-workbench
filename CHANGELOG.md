@@ -52,6 +52,12 @@ Upgrade notes:
 
 ### Fixed
 
+- Over SSH, `anolis-provision remote`, fleet runs, `rollback --target` and
+  the workbench's remote deploy run sudo as `sudo -n` in the C locale, so a
+  target whose sudo asks for a password fails at once with "sudo asks for a
+  password", naming passwordless sudo as the requirement (#653). The prompt
+  went into the captured output, and the run waited unseen until its timeout:
+  1800 s for an install.
 - Operate keeps the software stop's not-covered chip under `hooks`,
   `setpoints` and `zero` when the runtime's version cannot be read, such as
   `dev` or a four-part version (#831). The chip disappeared, as if from a
