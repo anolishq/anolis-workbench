@@ -52,6 +52,9 @@ Upgrade notes:
 
 ### Fixed
 
+- Operate's event-stream proxy ends the stream quietly when the runtime stops
+  mid-stream (#959). The runtime's chunked response then has no final chunk,
+  or its connection is reset, and the proxy logged an unhandled traceback.
 - **A new project is named after its machine.** A project created from a
   template sets `runtime.name` to its `machine_id` in every runtime variant.
   It used to keep the template's `anolis-main`, so every project made from
