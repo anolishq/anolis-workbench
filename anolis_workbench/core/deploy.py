@@ -896,12 +896,13 @@ _SERVICE_ACTIONS = ("stop", "restart")
 
 
 def _sudo_wants_a_password(stderr: str, what: str) -> str | None:
-    """Over SSH, sudo runs with -n: where it would ask for a password, it
-    refuses before `what` runs (#653). The message, or None."""
+    """sudo refused before `what` ran because it wanted a password it could
+    not ask for: over SSH, where it runs with -n (#653), or on this machine
+    with no terminal and no password given. The message, or None."""
     if "a password is required" in stderr:
         return (
-            f"sudo on the target asks for a password; {what} did not run. "
-            "Over SSH, the target needs passwordless sudo for this user."
+            f"sudo asks for a password; {what} did not run. On this machine, give the "
+            "sudo password; over SSH, the target needs passwordless sudo for this user."
         )
     return None
 

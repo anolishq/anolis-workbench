@@ -861,7 +861,7 @@ def test_run_rollback_says_when_sudo_wants_a_password(monkeypatch: pytest.Monkey
     executor = RecordingExecutor(returncode=1, stderr="sudo: a password is required\n")
     with pytest.raises(deploy.DeployError) as err:
         deploy.run_rollback(executor)
-    assert str(err.value).startswith("sudo on the target asks for a password; install.sh --rollback did not run")
+    assert str(err.value).startswith("sudo asks for a password; install.sh --rollback did not run")
     assert "passwordless sudo" in str(err.value)
 
 
@@ -1577,7 +1577,7 @@ def test_sudo_asking_for_a_password_over_ssh_is_not_reported_as_an_install_failu
         deploy.deploy_remote(executor=executor, project_dir=project_dir, project_name="deploy-fixture")
 
     message = str(err.value)
-    assert message.startswith("sudo on the target asks for a password; install.sh did not run")
+    assert message.startswith("sudo asks for a password; install.sh did not run")
     assert "passwordless sudo" in message
     assert "install.sh failed" not in message
 

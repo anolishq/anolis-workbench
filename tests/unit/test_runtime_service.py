@@ -81,7 +81,7 @@ def test_a_failing_systemctl_is_an_error_with_its_output() -> None:
 
 def test_sudo_asking_for_a_password_says_what_is_needed() -> None:
     executor = ScriptedExecutor(returncode=1, stderr="sudo: a password is required")
-    with pytest.raises(deploy.DeployError, match="sudo on the target asks for a password; systemctl did not run"):
+    with pytest.raises(deploy.DeployError, match="sudo asks for a password; systemctl did not run"):
         deploy.control_runtime_service(executor, "restart")
 
 

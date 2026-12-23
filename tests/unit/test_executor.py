@@ -249,8 +249,11 @@ class TestSubprocessSSHExecutor:
         call_args = mock_run.call_args[0][0]
         # sudo -n fails at once where it would ask for a password, and no PTY
         # is forced: a prompt in the captured output would hang unseen (#653).
-        assert call_args[-1] == "sudo -n -- tar -xz"
+        # LC_ALL=C: sudo's refusal is matched by its English text (#653 review).
+        assert call_args[-1] == "env LC_ALL=C sudo -n -- tar -xz"
         assert "-t" not in call_args
+        # Nothing to send: ssh must not forward the operator's terminal.
+        assert mock_run.call_args.kwargs["stdin"] is subprocess.DEVNULL
 
     @patch("subprocess.run")
     def test_write_file(self, mock_run: MagicMock) -> None:
