@@ -13,6 +13,7 @@ Authoring / dev-launch (~/.anolis/systems, launcher.py) is unaffected.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -20,6 +21,7 @@ import pathlib
 import re
 import shlex
 import shutil
+import stat
 import tempfile
 import time
 from dataclasses import dataclass, field
@@ -48,6 +50,9 @@ REBOOT_REQUIRED_PATH = "/run/reboot-required"
 # Every deploy keeps install.sh's whole output here, on the machine that ran
 # the deploy; the summaries show only parts of it (#649).
 INSTALL_LOG_DIR = DATA_ROOT / "logs"
+# Every install.sh that passed its release check is kept here, one per
+# release, so a rollback can run with no network (#669).
+INSTALL_SH_CACHE_DIR = DATA_ROOT / "install-sh"
 
 # install.sh prefixes every host-preflight line with this, and indents the
 # per-requirement detail under it.
@@ -361,7 +366,67 @@ def fetch_install_sh(runtime_version: str, dest: pathlib.Path) -> tuple[pathlib.
     path = dest / "install.sh"
     path.write_bytes(resp.content)
     path.chmod(0o755)
+    _keep_verified_install_sh(runtime_version, resp.content)
     return path, warning
+
+
+def _cached_install_sh(version: str) -> pathlib.Path:
+    return INSTALL_SH_CACHE_DIR / f"install-{version}.sh"
+
+
+def _only_mine(st: os.stat_result) -> bool:
+    """Owned by this user, and writable by nobody else."""
+    return st.st_uid == os.getuid() and not st.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+
+
+def _read_kept_install_sh(version: str) -> bytes | None:
+    """The kept copy of install.sh `version`, or None when there is none or
+    it cannot be trusted. A rollback runs it as root, so the directory and the
+    file must be this user's alone, and the file no symlink (#669)."""
+    path = _cached_install_sh(version)
+    try:
+        if not _only_mine(os.lstat(INSTALL_SH_CACHE_DIR)) or not INSTALL_SH_CACHE_DIR.is_dir():
+            logger.warning("not using %s: it is not this user's alone", INSTALL_SH_CACHE_DIR)
+            return None
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        return None
+    except OSError:
+        logger.warning("not using %s", path, exc_info=True)
+        return None
+    with os.fdopen(fd, "rb") as fh:
+        st = os.fstat(fh.fileno())
+        if not stat.S_ISREG(st.st_mode) or not _only_mine(st):
+            logger.warning("not using %s: it is not a file this user's alone", path)
+            return None
+        return fh.read()
+
+
+def _keep_verified_install_sh(version: str, data: bytes) -> None:
+    """Keep a verified install.sh for a later offline rollback, owner-only.
+
+    Written whole to a temporary file, then renamed: a rollback runs the kept
+    copy as root, so a write cut short must never leave part of a script
+    under its name. Never fails the fetch: a copy not kept is only logged."""
+    tmp: str | None = None
+    try:
+        INSTALL_SH_CACHE_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if not _only_mine(os.lstat(INSTALL_SH_CACHE_DIR)):
+            logger.warning("not keeping install.sh v%s: %s is not this user's alone", version, INSTALL_SH_CACHE_DIR)
+            return
+        fd, tmp = tempfile.mkstemp(dir=INSTALL_SH_CACHE_DIR, prefix=".install-", suffix=".partial")
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, _cached_install_sh(version))
+        tmp = None
+    except OSError:
+        logger.warning("could not keep install.sh v%s in %s", version, INSTALL_SH_CACHE_DIR, exc_info=True)
+    finally:
+        if tmp is not None:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp)
 
 
 def _private_staging(executor: Executor) -> str:
@@ -384,36 +449,84 @@ def _remove_staging(executor: Executor, staging: str, progress_callback: Progres
             progress_callback("cleanup", f"could not remove the staging directory {staging}: {exc}")
 
 
+def _rollback_version(executor: Executor, prefix: pathlib.Path) -> tuple[str, str]:
+    """The release whose install.sh rolls this target back, and why that one.
+
+    The installed runtime's: its install.sh made <prefix>/.prev. Measured as
+    deploy does, then from manifest.json, since the binary may be what broke;
+    only when neither says, the latest release."""
+    try:
+        installed = _installed_runtime_version(executor, prefix)
+    except DeployError:
+        installed = None
+    if installed is not None:
+        return ".".join(map(str, installed)), "the installed runtime's version"
+    status, doc = _installed_manifest(executor, prefix)
+    listed = doc.get("version") if status == "ok" else None
+    if isinstance(listed, str) and re.fullmatch(r"\d+\.\d+\.\d+", listed):
+        return listed, f"{prefix}/manifest.json"
+    latest = releases.latest_release_version(releases.RUNTIME_REPO)
+    if latest is None:
+        raise DeployError(
+            f"could not read which runtime is installed under {prefix}, nor resolve the latest anolis "
+            "release (offline?); give an install.sh with --install-sh, such as a bundle's"
+        )
+    return latest, "the latest release; the installed runtime's version could not be read"
+
+
 def run_rollback(
     executor: Executor | None = None,
     *,
     prefix: pathlib.Path = DEFAULT_INSTALL_PREFIX,
+    install_sh: pathlib.Path | None = None,
     progress_callback: ProgressCallback | None = None,
 ) -> str:
     """Restore the previous binaries via `install.sh --rollback` on the target.
 
-    Rollback is version-independent (it swaps <prefix>/.prev back), so the
-    latest released install.sh is used. The script is staged via the executor,
-    which makes the same path work locally and over SSH.
+    The install.sh is `install_sh` when given (unverified, such as a bundle's),
+    else the installed runtime's release (#669): a verified copy kept from an
+    earlier fetch, so no network is needed, or a download. The script is
+    staged via the executor, which makes the same path work locally and over SSH.
     """
     if executor is None:
         executor = LocalExecutor()
-
-    version = releases.latest_release_version(releases.RUNTIME_REPO)
-    if version is None:
-        raise DeployError("could not resolve the latest anolis release (offline?)")
 
     args = ["--rollback"]
     if pathlib.Path(prefix) != DEFAULT_INSTALL_PREFIX:
         args += ["--prefix", str(prefix)]
     with tempfile.TemporaryDirectory(prefix="anolis-rollback-") as td:
-        install_sh, warning = fetch_install_sh(version, pathlib.Path(td))
+        if install_sh is not None:
+            try:
+                script = install_sh.read_bytes()
+            except OSError as exc:
+                raise DeployError(f"could not read {install_sh}: {exc}") from exc
+            source, warning = (
+                f"install.sh from {install_sh}",
+                (f"install.sh from {install_sh} is not checked against a release's SHA256SUMS"),
+            )
+        else:
+            version, why = _rollback_version(executor, prefix)
+            kept = _read_kept_install_sh(version)
+            if kept is not None:
+                script, warning, how = kept, None, "kept from an earlier verified download"
+            else:
+                try:
+                    path, warning = fetch_install_sh(version, pathlib.Path(td))
+                except DeployError as exc:
+                    raise DeployError(
+                        f"{exc}. No verified copy of install.sh v{version} is kept on this machine; "
+                        "give one with --install-sh, such as a bundle's"
+                    ) from exc
+                script, how = path.read_bytes(), "downloaded"
+            source = f"install.sh v{version} ({why}), {how}"
+        if progress_callback:
+            progress_callback("install_sh", source)
         if warning and progress_callback:
             progress_callback("unverified", warning)
         staging = _private_staging(executor)
         try:
             target_path = f"{staging}/install.sh"
-            executor.write_file(target_path, install_sh.read_bytes())
+            executor.write_file(target_path, script)
             result = executor.run(["bash", target_path, *args], sudo=True, timeout=300)
         finally:
             _remove_staging(executor, staging, progress_callback)
