@@ -40,6 +40,9 @@ Upgrade notes:
 
 ### Fixed
 
+- Operate's event-stream proxy ends the stream quietly when the runtime stops
+  mid-stream (#959). The runtime's chunked response then has no final chunk,
+  and the proxy logged an unhandled `IncompleteRead` traceback.
 - **An install made while the workbench runs reaches Operate.** The
   workbench imported the project install.sh put under `/opt/anolis` only when
   it started, so after an upgrade Operate kept the old panel, its fields read
