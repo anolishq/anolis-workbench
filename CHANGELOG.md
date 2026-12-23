@@ -40,6 +40,10 @@ Upgrade notes:
 
 ### Fixed
 
+- A trip-recovery step that leaves out a required bool argument is refused with
+  `Missing required argument`, and one that leaves out an optional bool sends
+  none, so the provider's default applies (#937). Both were sent as `false`.
+  The interactive form's checkbox still sends `false` when unticked.
 - **An install made while the workbench runs reaches Operate.** The
   workbench imported the project install.sh put under `/opt/anolis` only when
   it started, so after an upgrade Operate kept the old panel, its fields read
