@@ -486,6 +486,8 @@ def run_rollback(
         finally:
             _remove_staging(executor, staging, progress_callback)
     if result.returncode != 0:
+        if message := _sudo_wants_a_password(result.stderr, "install.sh --rollback"):
+            raise DeployError(message)
         tail = "\n".join((result.stdout + "\n" + result.stderr).strip().splitlines()[-10:])
         raise DeployError(f"install.sh --rollback failed (exit {result.returncode}):\n{tail}")
     return result.stdout
@@ -961,6 +963,18 @@ SERVICE_TIMEOUT_S = 120.0
 _SERVICE_ACTIONS = ("stop", "restart")
 
 
+def _sudo_wants_a_password(stderr: str, what: str) -> str | None:
+    """sudo refused before `what` ran because it wanted a password it could
+    not ask for: over SSH, where it runs with -n (#653), or on this machine
+    with no terminal and no password given. The message, or None."""
+    if "a password is required" in stderr:
+        return (
+            f"sudo asks for a password; {what} did not run. On this machine, give the "
+            "sudo password; over SSH, the target needs passwordless sudo for this user."
+        )
+    return None
+
+
 def control_runtime_service(executor: Executor, action: str) -> str:
     """Stop or restart the installed anolis-runtime service (wb#581), then
     return what `systemctl is-active` says about it."""
@@ -970,6 +984,8 @@ def control_runtime_service(executor: Executor, action: str) -> str:
     if result.returncode != 0:
         if "incorrect password attempt" in result.stderr:
             raise DeployError("sudo rejected the password; systemctl did not run. Check it and try again.")
+        if message := _sudo_wants_a_password(result.stderr, "systemctl"):
+            raise DeployError(message)
         detail = "\n".join(_ANSI_RE.sub("", result.stdout + "\n" + result.stderr).strip().splitlines()[-10:])
         raise DeployError(f"systemctl {action} {RUNTIME_SERVICE} failed (exit {result.returncode}): {detail}")
     state = executor.run(["systemctl", "is-active", RUNTIME_SERVICE], timeout=30.0)
@@ -994,6 +1010,8 @@ def _run_install_sh(
         # of the command's output.
         if "incorrect password attempt" in result.stderr:
             raise DeployError("sudo rejected the password; install.sh did not run. Check it and deploy again.")
+        if message := _sudo_wants_a_password(result.stderr, "install.sh"):
+            raise DeployError(message)
         if block and _preflight_needs_attention(block):
             detail = "\n".join(block)
         else:

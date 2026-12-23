@@ -264,6 +264,14 @@ def ssh_part_problem(what: str, value: object) -> str | None:
     return None
 
 
+# Over SSH, sudo must not ask for a password: the prompt would land in the
+# captured output and the run would hang unseen until its timeout. -n fails at
+# once instead (#653); the docs require passwordless sudo there. LC_ALL=C keeps
+# sudo's refusal in the English that deploy matches, whatever locale ssh
+# forwards; sudo passes it on, so the command runs in the C locale too.
+_REMOTE_SUDO = ["env", "LC_ALL=C", "sudo", "-n", "--"]
+
+
 class SubprocessSSHExecutor(Executor):
     """Executes operations on a remote machine via system ssh/scp."""
 
@@ -275,12 +283,10 @@ class SubprocessSSHExecutor(Executor):
         self.key_file = key_file
         self.port = port
 
-    def _ssh_base(self, *, allocate_pty: bool = False) -> list[str]:
+    def _ssh_base(self) -> list[str]:
         args = ["ssh", "-o", "BatchMode=yes", "-p", str(self.port)]
         if self.key_file:
             args += ["-i", self.key_file]
-        if allocate_pty:
-            args += ["-t", "-t"]
         # "--" ends ssh's options: the destination is never read as one.
         args += ["--", f"{self.user}@{self.host}"]
         return args
@@ -289,11 +295,13 @@ class SubprocessSSHExecutor(Executor):
         self, cmd: list[str], *, input: bytes | None = None, sudo: bool = False, timeout: float | None = None
     ) -> RunResult:
         safe_cmd = _validate_command(cmd, self._allowed_paths)
-        remote_cmd = (["sudo"] + safe_cmd) if sudo else safe_cmd
-        ssh_cmd = self._ssh_base(allocate_pty=sudo) + [shlex.join(remote_cmd)]
+        remote_cmd = (_REMOTE_SUDO + safe_cmd) if sudo else safe_cmd
+        ssh_cmd = self._ssh_base() + [shlex.join(remote_cmd)]
         result = subprocess.run(
             ssh_cmd,
             input=input,
+            # With nothing to send, ssh must not forward the operator's terminal.
+            stdin=subprocess.DEVNULL if input is None else None,
             capture_output=True,
             timeout=timeout if timeout else 60,
             env=child_env(),
@@ -365,7 +373,8 @@ class ParamikoSSHExecutor(Executor):
         safe_cmd = _validate_command(cmd, self._allowed_paths)
         remote_cmd = shlex.join(safe_cmd)
         if sudo:
-            remote_cmd = f"sudo {remote_cmd}"
+            # As SubprocessSSHExecutor: never a password prompt over SSH (#653).
+            remote_cmd = f"{shlex.join(_REMOTE_SUDO)} {remote_cmd}"
         timeout = timeout if timeout else 60
         deadline = time.monotonic() + timeout
         stdin, stdout, _ = self._client.exec_command(remote_cmd, timeout=timeout)
