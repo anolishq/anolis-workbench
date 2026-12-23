@@ -492,6 +492,15 @@ export function versionAtLeast(version: string | null | undefined, min: string):
 }
 
 /**
+ * Whether `version` parses and is older than `min`. An unknown or unparsable
+ * version, or `min`, is never below anything, so a check built on this keeps
+ * the newer meaning when either cannot be read (wb#831).
+ */
+export function versionBelow(version: string | null | undefined, min: string): boolean {
+  return SEMVER.test((version ?? "").trim()) && SEMVER.test(min) && !versionAtLeast(version, min);
+}
+
+/**
  * Normalize a software-safe-state value. A value this build does not know is
  * "unknown", and only a literal "none" is "none": the contract makes an
  * unrecognised value a declared safe state the client cannot describe, so

@@ -189,6 +189,45 @@ describe('Operate.svelte — the software stop card is one row (#613)', () => {
     });
   });
 
+  describe('what the uncovered count means, by runtime version (wb#831)', () => {
+    const covered = (kind: string, top: Record<string, unknown>) =>
+      status(
+        { software_safe_state: kind, uncovered_actuating_functions: 2, uncovered_functions: ['a/b/c', 'a/b/d'] },
+        top,
+      );
+    const versions: [string, Record<string, unknown>][] = [
+      ['0.10.2', { version: '0.10.2' }],
+      ['unparsable', { version: 'dev' }],
+      ['four-part', { version: '0.10.2.1' }],
+      ['empty', { version: '' }],
+      ['absent', { version: undefined }],
+    ];
+
+    describe.each(versions)('version %s', (_name, top) => {
+      it.each(['hooks', 'setpoints', 'zero'])('keeps the not-covered chip under %s', async (kind) => {
+        renderOperate(() => jsonResponse(200, covered(kind, top)));
+        expect(await screen.findByTestId('estop-coverage')).toHaveTextContent('⚠ 2 not covered');
+      });
+
+      it('shows no chip under none, where the state already says it drives nothing', async () => {
+        renderOperate(() => jsonResponse(200, covered('none', top)));
+        await screen.findByText(/No safe state declared/);
+        expect(screen.queryByTestId('estop-coverage')).not.toBeInTheDocument();
+      });
+    });
+
+    it("reads an older runtime's count as functions without a safe setpoint, under none", async () => {
+      renderOperate(() => jsonResponse(200, covered('none', { version: '0.1.44' })));
+      expect(await screen.findByTestId('estop-coverage')).toHaveTextContent('⚠ 2 without a safe setpoint');
+    });
+
+    it("hides an older runtime's count under hooks, where it overstates", async () => {
+      renderOperate(() => jsonResponse(200, covered('hooks', { version: '0.1.44' })));
+      await screen.findByText(/Stop ready/);
+      expect(screen.queryByTestId('estop-coverage')).not.toBeInTheDocument();
+    });
+  });
+
   describe('under a kind this workbench does not know (#816)', () => {
     const unknown = (extra: Record<string, unknown> = {}, top: Record<string, unknown> = {}) =>
       status({ software_safe_state: 'emergency_rack_v2', ...extra }, top);

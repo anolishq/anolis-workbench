@@ -52,6 +52,11 @@ Upgrade notes:
 
 ### Fixed
 
+- Operate keeps the software stop's not-covered chip under `hooks`,
+  `setpoints` and `zero` when the runtime's version cannot be read, such as
+  `dev` or a four-part version (#831). The chip disappeared, as if from a
+  runtime older than 0.1.45. Only a version that parses and is older now
+  takes the older meaning.
 - A trip-recovery step that leaves out a required bool argument is refused with
   `Missing required argument`, and one that leaves out an optional bool sends
   none, so the provider's default applies (#937). Both were sent as `false`.
