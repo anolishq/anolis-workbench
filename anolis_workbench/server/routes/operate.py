@@ -318,9 +318,10 @@ def proxy_runtime(handler, method: str, raw_path: str) -> None:
                     # sat in the proxy and a closed tab went unnoticed (#616).
                     try:
                         chunk = response.read1(4096)
-                    except http.client.IncompleteRead:
-                        # The runtime stopped mid-stream, with no terminating
-                        # chunk: the end of its stream, not an error (#959).
+                    except (http.client.HTTPException, OSError):
+                        # The runtime stopped mid-stream: no terminating chunk
+                        # (IncompleteRead), or a reset connection. The end of
+                        # its stream, not an error (#959).
                         handler.close_connection = True
                         break
                     if not chunk:

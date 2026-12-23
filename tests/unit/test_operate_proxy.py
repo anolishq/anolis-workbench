@@ -16,6 +16,7 @@ import io
 import json
 import queue
 import socket
+import struct
 import threading
 import time
 import urllib.error
@@ -228,9 +229,10 @@ def test_event_stream_ends_quietly_when_the_client_leaves(monkeypatch, error: ty
     assert upstream.closed
 
 
-def _upstream_that_stops_mid_stream() -> tuple[int, threading.Thread]:
+def _upstream_that_stops_mid_stream(reset: bool) -> tuple[int, threading.Thread]:
     """A runtime that sends one chunk of a chunked event stream, then exits
-    without the terminating chunk, as a stopped runtime does (#959)."""
+    without the terminating chunk, as a stopped runtime does (#959). With
+    `reset`, it resets the connection, as a host that drops off the network."""
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     listener.bind(("127.0.0.1", 0))
     listener.listen(1)
@@ -247,22 +249,27 @@ def _upstream_that_stops_mid_stream() -> tuple[int, threading.Thread]:
                     + event
                     + b"\r\n"
                 )
+                if reset:
+                    time.sleep(0.2)  # let the proxy read the event first
+                    conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
 
     thread = threading.Thread(target=serve, daemon=True)
     thread.start()
     return listener.getsockname()[1], thread
 
 
-def test_event_stream_ends_quietly_when_the_runtime_stops_mid_stream(monkeypatch) -> None:
+@pytest.mark.parametrize("reset", [False, True], ids=["closed", "reset"])
+def test_event_stream_ends_quietly_when_the_runtime_stops_mid_stream(monkeypatch, reset: bool) -> None:
     """A runtime that stops mid-stream leaves the chunked response unfinished;
     the proxy ends the browser's stream as on a clean end, without raising."""
-    port, upstream = _upstream_that_stops_mid_stream()
+    port, upstream = _upstream_that_stops_mid_stream(reset)
     monkeypatch.setenv("ANOLIS_WORKBENCH_RUNTIME_URL", f"http://127.0.0.1:{port}")
     handler = _FakeHandler()
 
     operate.proxy_runtime(handler, "GET", "/v0/events")
 
     upstream.join(timeout=5)
+    assert not upstream.is_alive()
     assert handler.sent_status == 200
     assert handler.wfile.getvalue() == b"data: {}\n\n"
     assert getattr(handler, "close_connection", False) is True
