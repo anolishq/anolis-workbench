@@ -13,6 +13,7 @@ Authoring / dev-launch (~/.anolis/systems, launcher.py) is unaffected.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -374,14 +375,26 @@ def _cached_install_sh(version: str) -> pathlib.Path:
 
 def _keep_verified_install_sh(version: str, data: bytes) -> None:
     """Keep a verified install.sh for a later offline rollback, owner-only.
-    Never fails the fetch: a copy that cannot be written is only logged."""
+
+    Written whole to a temporary file, then renamed: a rollback runs the kept
+    copy as root, so a write cut short must never leave part of a script
+    under its name. Never fails the fetch: a copy not kept is only logged."""
+    tmp: str | None = None
     try:
         INSTALL_SH_CACHE_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
-        fd = os.open(_cached_install_sh(version), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        fd, tmp = tempfile.mkstemp(dir=INSTALL_SH_CACHE_DIR, prefix=".install-", suffix=".partial")
         with os.fdopen(fd, "wb") as fh:
             fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, _cached_install_sh(version))
+        tmp = None
     except OSError:
         logger.warning("could not keep install.sh v%s in %s", version, INSTALL_SH_CACHE_DIR, exc_info=True)
+    finally:
+        if tmp is not None:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp)
 
 
 def _private_staging(executor: Executor) -> str:

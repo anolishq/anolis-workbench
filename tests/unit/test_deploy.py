@@ -992,6 +992,55 @@ def test_a_verified_install_sh_is_kept_for_a_later_offline_rollback(
     assert (deploy.INSTALL_SH_CACHE_DIR / "install-0.18.2.sh").read_bytes() == _Resp.content
 
 
+def test_a_copy_that_cannot_be_written_whole_is_not_kept(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """A rollback runs the kept copy as root: a write cut short must never
+    leave part of a script under the name a rollback reads (#669)."""
+
+    class _Resp:
+        status_code = 200
+        content = b"#!/usr/bin/env bash\n# 0.18.2\n"
+
+    def _cut_short(*_a: Any) -> None:
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(deploy.requests, "get", lambda *_a, **_k: _Resp())
+    monkeypatch.setattr(deploy, "verify_install_sh", lambda *_a: None)
+    monkeypatch.setattr(deploy.os, "replace", _cut_short)
+    deploy.fetch_install_sh("0.18.2", tmp_path)
+    assert list(deploy.INSTALL_SH_CACHE_DIR.iterdir()) == []
+
+
+def test_a_write_cut_short_leaves_no_part_of_a_script(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    class _Resp:
+        status_code = 200
+        content = b"#!/usr/bin/env bash\nset -e\nrm_prev_and_restore\n"
+
+    real_fdopen = deploy.os.fdopen
+
+    class _HalfWritten:
+        def __init__(self, fh: Any) -> None:
+            self.fh = fh
+
+        def __enter__(self) -> _HalfWritten:
+            return self
+
+        def __exit__(self, *_exc: Any) -> None:
+            self.fh.close()
+
+        def write(self, data: bytes) -> int:
+            self.fh.write(data[: len(data) // 2])
+            self.fh.flush()
+            raise OSError("No space left on device")
+
+    monkeypatch.setattr(deploy.requests, "get", lambda *_a, **_k: _Resp())
+    monkeypatch.setattr(deploy, "verify_install_sh", lambda *_a: None)
+    monkeypatch.setattr(deploy.os, "fdopen", lambda fd, mode: _HalfWritten(real_fdopen(fd, mode)))
+    deploy.fetch_install_sh("0.18.2", tmp_path)
+    assert list(deploy.INSTALL_SH_CACHE_DIR.iterdir()) == []
+
+
 def test_an_install_sh_that_fails_its_check_is_not_kept(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
 ) -> None:
