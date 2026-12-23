@@ -177,6 +177,13 @@ Deliver all of:
    --rollback`, which swaps the previous binaries (and their
    `manifest.json`) back and restarts the service. It does not revert
    runtime or provider configs; they stay as they are on the target.
+
+   The install.sh it runs is the installed runtime's release. It needs no
+   network when this machine has deployed that release before, since every
+   verified install.sh is kept, by default under `~/.anolis/install-sh`.
+   On a machine that never had it, add `--install-sh <bundle>/install.sh`
+   to run an offline bundle's copy; that copy is not checked against a
+   release.
 3. Record failure cause and attach validation output before next rollout attempt.
 
 ## 8) Troubleshooting

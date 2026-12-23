@@ -290,6 +290,15 @@ def _parse_args() -> argparse.Namespace:
         help="Path to SSH private key file (for remote rollback).",
     )
     rollback_parser.add_argument(
+        "--install-sh",
+        type=Path,
+        default=None,
+        help=(
+            "Run this install.sh, such as an offline bundle's, instead of the installed runtime's "
+            "release; needs no network. It is not checked against a release's SHA256SUMS."
+        ),
+    )
+    rollback_parser.add_argument(
         "--port",
         type=int,
         default=22,
@@ -955,12 +964,19 @@ def _run_rollback(args: argparse.Namespace) -> int:
     print(f"  Target:   {target_label}")
     print(f"  Prefix:   {args.install_prefix}")
     print()
+    if args.install_sh:
+        # Said before it runs as root, not only after a successful run.
+        print(f"WARNING: {args.install_sh} is not checked against a release's SHA256SUMS.", file=sys.stderr)
 
     result = rollback_module.rollback(
         args.install_prefix,
         executor=executor,
+        install_sh=args.install_sh,
     )
 
+    if result.install_sh:
+        print(f"  Script:   {result.install_sh}")
+        print()
     if not result.success:
         print(f"ERROR: {result.error}", file=sys.stderr)
         return 1

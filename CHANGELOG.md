@@ -59,6 +59,15 @@ Upgrade notes:
   offered to save into it as the running project. A runtime tied to no
   project now reads "A runtime is running"; Operate says to reach it with
   `ANOLIS_WORKBENCH_RUNTIME_URL`.
+- Rollback runs with no network (#669). It runs the installed runtime's
+  release of install.sh, read from the runtime's `--version` or else
+  `manifest.json`, not always the latest release's, and says which. Every
+  install.sh that passes its release check is kept under `install-sh/` in
+  the data directory, and a rollback uses that copy offline when it is
+  this user's alone. `anolis-provision
+  rollback --install-sh <path>` runs a given copy, such as an offline
+  bundle's. It used to need GitHub for both the release lookup and the
+  download, even with `ANOLIS_WB_RELEASE_PINS` set.
 - Over SSH, `anolis-provision remote`, fleet runs, `rollback --target` and
   the workbench's remote deploy run sudo as `sudo -n` in the C locale, so a
   target whose sudo asks for a password fails at once with "sudo asks for a

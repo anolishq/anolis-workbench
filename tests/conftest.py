@@ -23,6 +23,8 @@ def _install_log_dir(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.T
     """Deploys keep install.sh's output under DATA_ROOT; keep tests' out of $HOME (#649)."""
     logs = tmp_path_factory.mktemp("install-logs")
     monkeypatch.setattr(deploy, "INSTALL_LOG_DIR", logs, raising=False)
+    # Verified install.sh copies (#669) likewise.
+    monkeypatch.setattr(deploy, "INSTALL_SH_CACHE_DIR", tmp_path_factory.mktemp("install-sh"), raising=False)
     return logs
 
 

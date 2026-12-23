@@ -869,7 +869,225 @@ def test_run_rollback_reports_an_unverified_install_sh(monkeypatch: pytest.Monke
     _stub_fetch(monkeypatch, warning=_UNVERIFIED)
     events: list[tuple[str, str]] = []
     deploy.run_rollback(RecordingExecutor(), progress_callback=lambda step, detail: events.append((step, detail)))
-    assert events == [("unverified", _UNVERIFIED)]
+    assert [e for e in events if e[0] == "unverified"] == [("unverified", _UNVERIFIED)]
+
+
+class _Target(RecordingExecutor):
+    """A target with an installed runtime that reports `version_out` (None:
+    no runtime; "broken": it runs but prints nothing) and a manifest.json."""
+
+    def __init__(self, version_out: str | None = None, manifest: dict | None = None) -> None:
+        super().__init__()
+        self.version_out = version_out
+        self.manifest = manifest
+
+    def file_exists(self, path):
+        if path.endswith("/bin/anolis-runtime"):
+            return self.version_out is not None
+        if path.endswith("/manifest.json"):
+            return self.manifest is not None
+        return False
+
+    def run(self, cmd, *, input=None, sudo=False, timeout=None):
+        if list(cmd[1:]) == ["--version"]:
+            if self.version_out == "broken":
+                return RunResult(returncode=127, stdout="", stderr="error while loading shared libraries")
+            return RunResult(returncode=0, stdout=f"anolis-runtime {self.version_out}\n", stderr="")
+        if cmd[0] == "cat":
+            return RunResult(returncode=0, stdout=json.dumps(self.manifest), stderr="")
+        return super().run(cmd, input=input, sudo=sudo, timeout=timeout)
+
+
+def _offline(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No network: the latest-release lookup and every download fail (#669)."""
+    monkeypatch.setattr(releases, "_RELEASE_CACHE", {"anolishq/anolis": None})
+
+    def _refused(*_args: Any, **_kwargs: Any) -> Any:
+        raise requests.ConnectionError("network is unreachable")
+
+    monkeypatch.setattr(deploy.requests, "get", _refused)
+
+
+def _recording_fetch(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    fetched: list[str] = []
+
+    def _fake_fetch(version: str, dest: pathlib.Path) -> tuple[pathlib.Path, str | None]:
+        fetched.append(version)
+        path = dest / "install.sh"
+        path.write_text(f"# install.sh {version}\n", encoding="utf-8")
+        return path, None
+
+    monkeypatch.setattr(deploy, "fetch_install_sh", _fake_fetch)
+    return fetched
+
+
+def test_run_rollback_uses_the_installed_runtimes_install_sh(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Not the latest release's: the script that made .prev knows its layout (#669)."""
+    monkeypatch.setattr(releases, "_RELEASE_CACHE", {"anolishq/anolis": "0.19.0"})
+    fetched = _recording_fetch(monkeypatch)
+    events: list[tuple[str, str]] = []
+    deploy.run_rollback(_Target("0.18.2"), progress_callback=lambda step, detail: events.append((step, detail)))
+    assert fetched == ["0.18.2"]
+    assert ("install_sh", "install.sh v0.18.2 (the installed runtime's version), downloaded") in events
+
+
+def test_run_rollback_reads_manifest_json_when_the_runtime_cannot_say(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(releases, "_RELEASE_CACHE", {"anolishq/anolis": "0.19.0"})
+    fetched = _recording_fetch(monkeypatch)
+    deploy.run_rollback(_Target("broken", manifest={"version": "0.18.1"}))
+    assert fetched == ["0.18.1"]
+
+
+def test_run_rollback_falls_back_to_the_latest_release_and_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(releases, "_RELEASE_CACHE", {"anolishq/anolis": "0.19.0"})
+    fetched = _recording_fetch(monkeypatch)
+    events: list[tuple[str, str]] = []
+    deploy.run_rollback(_Target(None), progress_callback=lambda step, detail: events.append((step, detail)))
+    assert fetched == ["0.19.0"]
+    assert events[0][1].startswith("install.sh v0.19.0 (the latest release; the installed runtime's version")
+
+
+def test_run_rollback_runs_offline_from_a_cached_verified_install_sh(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A copy a deploy fetched and checked earlier needs no network (#669)."""
+    _offline(monkeypatch)
+    _kept()
+    executor = _Target("0.18.2")
+    deploy.run_rollback(executor)
+    assert executor.files[f"{STAGING}/install.sh"] == b"# cached 0.18.2\n"
+    assert executor.commands[-1]["cmd"] == ["bash", f"{STAGING}/install.sh", "--rollback"]
+
+
+def test_run_rollback_runs_offline_from_a_given_install_sh(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """--install-sh, such as a bundle's, with no network and no cache (#669)."""
+    _offline(monkeypatch)
+    given = tmp_path / "install.sh"
+    given.write_bytes(b"# from the bundle\n")
+    events: list[tuple[str, str]] = []
+    executor = _Target(None)
+    deploy.run_rollback(
+        executor, install_sh=given, progress_callback=lambda step, detail: events.append((step, detail))
+    )
+    assert executor.files[f"{STAGING}/install.sh"] == b"# from the bundle\n"
+    assert ("unverified", f"install.sh from {given} is not checked against a release's SHA256SUMS") in events
+
+
+def _kept(version: str = "0.18.2", data: bytes = b"# cached 0.18.2\n") -> pathlib.Path:
+    deploy.INSTALL_SH_CACHE_DIR.chmod(0o700)
+    path = deploy.INSTALL_SH_CACHE_DIR / f"install-{version}.sh"
+    path.write_bytes(data)
+    path.chmod(0o600)
+    return path
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        pytest.param(lambda p: p.chmod(0o666), id="file-writable-by-others"),
+        pytest.param(lambda p: p.parent.chmod(0o777), id="directory-writable-by-others"),
+        pytest.param(
+            lambda p: (p.rename(p.with_suffix(".real")), p.symlink_to(p.with_suffix(".real"))),
+            id="file-is-a-symlink",
+        ),
+    ],
+)
+def test_run_rollback_never_runs_a_kept_copy_others_could_have_written(
+    monkeypatch: pytest.MonkeyPatch, spoil: Callable[[pathlib.Path], Any]
+) -> None:
+    """A rollback runs the kept copy as root: one that someone else could
+    have put there is not used (#669). Offline, that leaves nothing to run."""
+    _offline(monkeypatch)
+    spoil(_kept())
+    executor = _Target("0.18.2")
+    with pytest.raises(deploy.DeployError, match="--install-sh"):
+        deploy.run_rollback(executor)
+    assert executor.files == {}
+
+
+def test_run_rollback_offline_with_nothing_cached_names_the_way_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    _offline(monkeypatch)
+    with pytest.raises(deploy.DeployError, match="--install-sh"):
+        deploy.run_rollback(_Target("0.18.2"))
+
+
+def test_a_verified_install_sh_is_kept_for_a_later_offline_rollback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    class _Resp:
+        status_code = 200
+        content = b"#!/usr/bin/env bash\n# 0.18.2\n"
+
+    monkeypatch.setattr(deploy.requests, "get", lambda *_a, **_k: _Resp())
+    monkeypatch.setattr(deploy, "verify_install_sh", lambda *_a: None)
+    deploy.fetch_install_sh("0.18.2", tmp_path)
+    assert (deploy.INSTALL_SH_CACHE_DIR / "install-0.18.2.sh").read_bytes() == _Resp.content
+
+
+def test_a_copy_that_cannot_be_written_whole_is_not_kept(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """A rollback runs the kept copy as root: a write cut short must never
+    leave part of a script under the name a rollback reads (#669)."""
+
+    class _Resp:
+        status_code = 200
+        content = b"#!/usr/bin/env bash\n# 0.18.2\n"
+
+    def _cut_short(*_a: Any) -> None:
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(deploy.requests, "get", lambda *_a, **_k: _Resp())
+    monkeypatch.setattr(deploy, "verify_install_sh", lambda *_a: None)
+    monkeypatch.setattr(deploy.os, "replace", _cut_short)
+    deploy.fetch_install_sh("0.18.2", tmp_path)
+    assert list(deploy.INSTALL_SH_CACHE_DIR.iterdir()) == []
+
+
+def test_a_write_cut_short_leaves_no_part_of_a_script(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    class _Resp:
+        status_code = 200
+        content = b"#!/usr/bin/env bash\nset -e\nrm_prev_and_restore\n"
+
+    real_fdopen = deploy.os.fdopen
+
+    class _HalfWritten:
+        def __init__(self, fh: Any) -> None:
+            self.fh = fh
+
+        def __enter__(self) -> _HalfWritten:
+            return self
+
+        def __exit__(self, *_exc: Any) -> None:
+            self.fh.close()
+
+        def write(self, data: bytes) -> int:
+            self.fh.write(data[: len(data) // 2])
+            self.fh.flush()
+            raise OSError("No space left on device")
+
+    monkeypatch.setattr(deploy.requests, "get", lambda *_a, **_k: _Resp())
+    monkeypatch.setattr(deploy, "verify_install_sh", lambda *_a: None)
+    monkeypatch.setattr(deploy.os, "fdopen", lambda fd, mode: _HalfWritten(real_fdopen(fd, mode)))
+    deploy.fetch_install_sh("0.18.2", tmp_path)
+    assert list(deploy.INSTALL_SH_CACHE_DIR.iterdir()) == []
+
+
+def test_an_install_sh_that_fails_its_check_is_not_kept(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    class _Resp:
+        status_code = 200
+        content = b"tampered"
+
+    def _bad(*_a: Any) -> None:
+        raise deploy.ReleaseVerificationError("install.sh does not match SHA256SUMS")
+
+    monkeypatch.setattr(deploy.requests, "get", lambda *_a, **_k: _Resp())
+    monkeypatch.setattr(deploy, "verify_install_sh", _bad)
+    with pytest.raises(deploy.DeployError):
+        deploy.fetch_install_sh("0.18.2", tmp_path)
+    assert not (deploy.INSTALL_SH_CACHE_DIR / "install-0.18.2.sh").exists()
 
 
 def test_run_rollback_raises_offline(monkeypatch: pytest.MonkeyPatch) -> None:
