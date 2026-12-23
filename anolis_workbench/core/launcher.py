@@ -309,24 +309,34 @@ def _discover_external_runtime() -> dict | None:
 
     The probe runs on every call, so a runtime that stops or starts shows at
     once; only the ports to probe are kept between calls (wb#754).
+
+    Only the installed project is named: install.sh's manifest ties it to the
+    runtime on its port. Another project whose port answers may share that
+    port with others, so the runtime is reported with no project (#559).
     """
-    for project, bind, port in _external_candidates():
+    candidates = _external_candidates()
+    for project, bind, port, tied in candidates:
+        if tied and _runtime_alive(bind, port):
+            return _external_snapshot(project)
+    probed: set[tuple[str, int]] = set()
+    for _project, bind, port, tied in candidates:
+        if tied or (bind, port) in probed:
+            continue
+        probed.add((bind, port))
         if _runtime_alive(bind, port):
-            return {
-                "running": True,
-                "project": project,
-                "pid": None,
-                "managed": False,
-                "external": True,
-            }
+            return _external_snapshot(None)
     return None
+
+
+def _external_snapshot(project: str | None) -> dict:
+    return {"running": True, "project": project, "pid": None, "managed": False, "external": True}
 
 
 # The ports _discover_external_runtime probes, with the key they were read
 # under (wb#754): (key, prefixes, candidates). Finding them loads every
 # project's document and the installed config, which on a Pi made each
 # /api/status poll 0.1-0.3 s.
-_candidates: tuple[tuple, tuple[str, ...], list[tuple[str, str, int]]] | None = None
+_candidates: tuple[tuple, tuple[str, ...], list[tuple[str, str, int, bool]]] | None = None
 
 
 def _stat(path: str) -> tuple[int, int] | None:
@@ -358,10 +368,11 @@ def _candidates_key(prefixes: tuple[str, ...]) -> tuple:
     return tuple(files)
 
 
-def _external_candidates() -> list[tuple[str, str, int]]:
-    """(project, bind, port) for each project whose runtime would be on
+def _external_candidates() -> list[tuple[str, str, int, bool]]:
+    """(project, bind, port, tied) for each project whose runtime would be on
     loopback, in project order: the installed project where install.sh's
-    health probe looks (#722), any other at its active variant's http port."""
+    health probe looks (#722), tied to it by the install, and any other at its
+    active variant's http port, which ties nothing (#559)."""
     global _candidates
     cached = _candidates
     if cached is not None and cached[0] == _candidates_key(cached[1]):
@@ -374,7 +385,7 @@ def _external_candidates() -> list[tuple[str, str, int]]:
 
     from anolis_workbench.core import projects as projects_module
 
-    candidates: list[tuple[str, str, int]] = []
+    candidates: list[tuple[str, str, int, bool]] = []
     prefixes: list[str] = []
     for project_dir in sorted(systems_dir.iterdir()):
         if not project_dir.is_dir():
@@ -384,7 +395,7 @@ def _external_candidates() -> list[tuple[str, str, int]]:
             prefixes.append(prefix)
         installed = installed_runtime_target(project_dir.name)
         if installed is not None:
-            candidates.append((project_dir.name, *installed))
+            candidates.append((project_dir.name, *installed, True))
             continue
         try:
             document = projects_module.get_project(project_dir.name)
@@ -407,7 +418,7 @@ def _external_candidates() -> list[tuple[str, str, int]]:
         port = http.get("port")
         if not isinstance(port, int):
             continue
-        candidates.append((project_dir.name, bind, port))
+        candidates.append((project_dir.name, bind, port, False))
     _candidates = (_candidates_key(tuple(prefixes)), tuple(prefixes), candidates)
     return candidates
 
@@ -932,6 +943,11 @@ def stop(name: str) -> None:
     """
     with _lifecycle_lock:
         current = _current_runtime_snapshot(clean_stale=False)
+        if current["running"] and current["project"] is None:
+            raise RuntimeError(
+                f"Cannot stop '{name}': the runtime running here was not started by the workbench and is "
+                "tied to no project. Stop it on the device (e.g. systemctl stop anolis-runtime)."
+            )
         if current["running"] and current["project"] != name:
             raise RuntimeError(
                 f"Cannot stop '{name}' while '{current['project']}' is running. "

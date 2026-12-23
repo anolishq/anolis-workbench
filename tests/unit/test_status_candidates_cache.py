@@ -82,7 +82,9 @@ def test_status_polls_load_the_projects_once_and_probe_every_time(machine: dict[
 
     assert machine["counts"]["project"] == 1
     assert machine["counts"]["installed_port"] == 1
-    assert machine["counts"]["probe"] == 10  # "other" and "rig", on each call
+    # "rig", the installed project, is probed first; when it answers, nothing
+    # else is (#559).
+    assert machine["counts"]["probe"] == 5
 
 
 def test_a_runtime_that_stops_shows_at_once(machine: dict[str, Any]) -> None:
@@ -100,7 +102,8 @@ def test_a_runtime_that_starts_shows_at_once(machine: dict[str, Any]) -> None:
 
     status = _status()
 
-    assert (status["running"], status["active_project"]) == (True, "other")
+    # Running, but nothing ties the runtime on "other"'s port to it (#559).
+    assert (status["running"], status["active_project"]) == (True, None)
     assert machine["counts"]["project"] == 1
 
 

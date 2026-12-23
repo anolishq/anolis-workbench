@@ -104,6 +104,15 @@ def _runtime_base() -> tuple[str | None, str | None, int]:
 
     status = launcher_module.get_status()
     active_project = status.get("active_project")
+    if status.get("running") and not active_project:
+        # Running, but nothing ties it to a project, so no project's config says
+        # where it listens (#559).
+        return (
+            None,
+            "A runtime is running on this machine, but no project is tied to it. "
+            "Set ANOLIS_WORKBENCH_RUNTIME_URL to its address to operate it.",
+            503,
+        )
     if not status.get("running") or not isinstance(active_project, str) or active_project == "":
         return None, "Runtime is not running", 503
 

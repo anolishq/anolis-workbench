@@ -52,6 +52,13 @@ Upgrade notes:
 
 ### Fixed
 
+- A runtime the workbench did not start is named after a project only when
+  the install ties it to one: the project install.sh installed (#559). It
+  was named after the first project, by name, whose port answered, so with
+  several projects on port 8080 the header named the wrong one and Compose
+  offered to save into it as the running project. A runtime tied to no
+  project now reads "A runtime is running"; Operate says to reach it with
+  `ANOLIS_WORKBENCH_RUNTIME_URL`.
 - Over SSH, `anolis-provision remote`, fleet runs, `rollback --target` and
   the workbench's remote deploy run sudo as `sudo -n` in the C locale, so a
   target whose sudo asks for a password fails at once with "sudo asks for a
