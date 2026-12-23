@@ -1,11 +1,11 @@
 {
   "schema_version": 3,
   "kind": "sim",
-  "provider_version": "0.3.0",
+  "provider_version": "0.4.0",
   "source": {
     "repo": "anolishq/anolis-provider-sim",
-    "path": "anolis-provider-sim-0.3.0-config-schema.json",
-    "tag": "v0.3.0"
+    "path": "anolis-provider-sim-0.4.0-config-schema.json",
+    "tag": "v0.4.0"
   },
   "distribution": {
     "mode": "release-artifact",
@@ -16,12 +16,12 @@
     },
     "release": {
       "repo": "anolishq/anolis-provider-sim",
-      "tag": "v0.3.0",
-      "asset": "anolis-provider-sim-0.3.0-config-schema.json",
-      "manifest_asset": "anolis-provider-sim-0.3.0-config-schema-manifest.json"
+      "tag": "v0.4.0",
+      "asset": "anolis-provider-sim-0.4.0-config-schema.json",
+      "manifest_asset": "anolis-provider-sim-0.4.0-config-schema-manifest.json"
     },
-    "schema_sha256": "7a78e4a6e49c631e800d761b32419dbcc752be071c119545b94e960215262aa6",
-    "asset_sha256": "7a78e4a6e49c631e800d761b32419dbcc752be071c119545b94e960215262aa6"
+    "schema_sha256": "440d2cabb99ad408f856d10469a50d7cca09f39ca78900811f3dc484f92f51c1",
+    "asset_sha256": "440d2cabb99ad408f856d10469a50d7cca09f39ca78900811f3dc484f92f51c1"
   },
-  "synced_at_utc": "2026-11-11T23:23:39Z"
+  "synced_at_utc": "2026-12-23T05:52:11Z"
 }
