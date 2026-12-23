@@ -37,6 +37,7 @@ import {
   summarizeRuntimeHealth,
   summarizeStartupSafeState,
   versionAtLeast,
+  versionBelow,
   WATCHDOG_READING_MAX_AGE_MS,
   watchdogReadingStale,
   watchdogTripStaleNotes,
@@ -1011,6 +1012,30 @@ describe("versionAtLeast", () => {
   it("treats a missing version as old", () => {
     expect(versionAtLeast(undefined, "0.1.45")).toBe(false);
     expect(versionAtLeast(null, "0.1.45")).toBe(false);
+  });
+});
+
+describe("versionBelow (wb#831)", () => {
+  it.each([
+    ["0.1.44", true],
+    ["0.1.45-rc.1", true],
+    ["v0.1.9", true],
+    ["0.1.45", false],
+    ["0.10.2", false],
+    ["0.1.45+build.7", false],
+  ])("%s below 0.1.45 is %s", (version, expected) => {
+    expect(versionBelow(version, "0.1.45")).toBe(expected);
+  });
+
+  it.each([["dev"], ["0.10.2.1"], [""], [undefined], [null]])(
+    "is never below anything for a version it cannot read: %s",
+    (version) => {
+      expect(versionBelow(version, "0.1.45")).toBe(false);
+    },
+  );
+
+  it("is never below a minimum it cannot read", () => {
+    expect(versionBelow("0.1.44", "next")).toBe(false);
   });
 });
 

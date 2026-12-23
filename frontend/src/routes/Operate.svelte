@@ -79,7 +79,7 @@
     summarizeRuntimeHealth,
     summarizeStartupSafeState,
     summarizeStream,
-    versionAtLeast,
+    versionBelow,
     watchdogTrippedDevices,
     watchdogTripStaleNotes,
     startupFailuresUntripped,
@@ -280,11 +280,12 @@
   // operator.run, or its deprecated alias operator.experiment (anolis#696).
   const run = $derived(operatorRun(operator));
   // What `uncovered_actuating_functions` means depends on the runtime
-  // version; see DISPATCHABLE_COVERAGE_SINCE. A runtime that reports mixed, or
-  // a kind this build does not know, is newer than that whatever its version
-  // string reads as, so its count is never hidden as the older meaning (wb#816).
+  // version; see DISPATCHABLE_COVERAGE_SINCE. Only a version that parses and is
+  // older takes the older meaning: one that cannot be read keeps the warning
+  // (wb#831). A runtime that reports mixed, or a kind this build does not know,
+  // is newer than that whatever its version string reads as (wb#816).
   const dispatchableCoverage = $derived(
-    versionAtLeast(runtimeStatusData?.version, DISPATCHABLE_COVERAGE_SINCE) ||
+    !versionBelow(runtimeStatusData?.version, DISPATCHABLE_COVERAGE_SINCE) ||
       estop?.software_safe_state === "mixed" ||
       estop?.software_safe_state === "unknown",
   );
@@ -886,7 +887,7 @@
           provider_id: providerId,
           device_id: deviceId,
           function_id: func.function_id,
-          args: buildArgsPayload(func, form),
+          args: buildArgsPayload(func, form, true),
         }),
       });
       return true;
@@ -971,9 +972,15 @@
     return typeof v === "string" ? v : "";
   }
 
+  /**
+   * `fromProfile`: the values are a profile step's, not a form's. A bool the
+   * step leaves out is then missing, as any other argument is, rather than the
+   * unticked checkbox's false (wb#937).
+   */
   function buildArgsPayload(
     func: FunctionSpec,
     formData: Record<string, unknown>,
+    fromProfile = false,
   ): Record<string, TypedValue> {
     const INT64_MIN = -9223372036854775808n;
     const INT64_MAX = 9223372036854775807n;
@@ -986,6 +993,11 @@
       const argType = argDef.type || "string";
       const raw = formData[funcFormField(specArgs, i)];
       if (argType === "bool") {
+        if (fromProfile && typeof raw !== "boolean") {
+          if (argDef.required !== false)
+            throw new Error(`Missing required argument: ${argDef.name}`);
+          continue;
+        }
         // Only a real boolean counts: a value kept from another type, such as
         // the text "false" from when this arg was a string, is unset (#840).
         args[argDef.name] = { type: "bool", bool: raw === true };
