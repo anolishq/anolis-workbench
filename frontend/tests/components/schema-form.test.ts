@@ -83,9 +83,7 @@ describe("SchemaForm.svelte (bread envelope)", () => {
     const onChanged = vi.fn();
     render(SchemaForm, { props: { schema: breadSchema, value: config, onChanged } });
 
-    const addButtons = screen.getAllByRole("button", { name: "+ Add" });
-    // Last array in schema order is devices
-    await fireEvent.click(addButtons[addButtons.length - 1]);
+    await fireEvent.click(screen.getByRole("button", { name: "Add to devices" }));
 
     const devices = config.devices as UnknownRecord[];
     expect(devices).toHaveLength(2);
@@ -96,6 +94,25 @@ describe("SchemaForm.svelte (bread envelope)", () => {
     const removeButtons = await screen.findAllByRole("button", { name: "✕" });
     await fireEvent.click(removeButtons[removeButtons.length - 1]);
     expect(config.devices as UnknownRecord[]).toHaveLength(1);
+  });
+
+  it("names each list's add button and the address box, and says which notations it takes (#600)", async () => {
+    const config = breadConfig();
+    render(SchemaForm, { props: { schema: breadSchema, value: config, onChanged: vi.fn() } });
+
+    const addAddress = screen.getByRole("button", { name: "Add to Manual addresses" });
+    const addDevice = screen.getByRole("button", { name: "Add to devices" });
+    expect(addAddress).not.toBe(addDevice);
+    // WCAG 2.5.3: the visible text is part of the accessible name.
+    expect(addAddress).toHaveTextContent("+ Add");
+    expect(addAddress.getAttribute("aria-label")).toContain("Add");
+
+    const address = screen.getByRole("textbox", { name: "Manual addresses, entry 1" });
+    expect(address).toHaveValue("0x0A");
+    await fireEvent.click(addAddress);
+    const added = screen.getByRole("textbox", { name: "Manual addresses, entry 2" });
+    expect(added.getAttribute("placeholder")).toMatch(/0x0A/);
+    expect(added.getAttribute("placeholder")).toMatch(/decimal/i);
   });
 
   it("import from devices fills discovery.addresses from the device column", async () => {
@@ -120,7 +137,7 @@ describe("SchemaForm.svelte (bread envelope)", () => {
     const group = screen.getByText("Manual addresses").closest(".schema-array") as HTMLElement;
     expect(within(group).getByText(hint)).toBeInTheDocument();
 
-    await fireEvent.click(within(group).getByRole("button", { name: "+ Add" }));
+    await fireEvent.click(within(group).getByRole("button", { name: "Add to Manual addresses" }));
     const input = group.querySelector(".schema-array-scalar-row input") as HTMLInputElement;
     await fireEvent.change(input, { target: { value: "0x0A" } });
 
@@ -315,9 +332,7 @@ describe("SchemaForm — form details (#578)", () => {
   });
 
   async function addDevice(config: UnknownRecord): Promise<UnknownRecord> {
-    // The last "+ Add" is the devices array, as in the add/remove test above.
-    const addButtons = screen.getAllByRole("button", { name: "+ Add" });
-    await fireEvent.click(addButtons[addButtons.length - 1]);
+    await fireEvent.click(screen.getByRole("button", { name: "Add to devices" }));
     const devices = config.devices as UnknownRecord[];
     return devices[devices.length - 1];
   }

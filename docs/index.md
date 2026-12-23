@@ -59,7 +59,8 @@ browser runs on, which the browser uploads (at most 200 files and 2 MiB).
 - **Compose** edits a project: a machine profile with the runtime
   configuration, providers, devices and behavior trees. Provider settings are
   edited in forms generated from each provider's published config schema.
-  Imported projects are read-only here.
+  Imported projects are read-only here; "Edit a copy" in the project list makes
+  one you can change.
 - **Commission** runs the project's runtime on this computer and checks it,
   exports a handoff package that records what was commissioned, and deploys
   the project to a target host. Running locally needs the runtime and provider

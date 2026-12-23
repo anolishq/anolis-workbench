@@ -46,6 +46,14 @@ def running_json_path(name: str) -> pathlib.Path:
     return paths_module.SYSTEMS_ROOT / name / "running.json"
 
 
+# Dev-launch host paths, as the Compose form labels them and the project
+# document keys them. Named once so the refusal messages cannot drift (#573).
+_RUNTIME_EXECUTABLE_KEY = "host_paths.runtime_executable"
+# The examples follow what the repos' dev-release presets build.
+_RUNTIME_EXECUTABLE_EXAMPLE = "/home/you/anolis/build/dev-release/core/anolis-runtime"
+_PROVIDER_EXECUTABLE_EXAMPLE = "/home/you/anolis-provider-{kind}/build/dev-release/anolis-provider-{kind}"
+
+
 def _resolve_executable_path(path_value: str | None) -> pathlib.Path | None:
     if not path_value:
         return None
@@ -776,15 +784,18 @@ def _runtime_command(system: dict, launch_config: str) -> list[str]:
     runtime_exe = _resolve_executable_path(host.get("runtime_executable", ""))
     if runtime_exe is None:
         raise LaunchConfigError(
-            "Runtime executable path is missing (set it in the project's host paths).",
+            "Runtime executable path is missing. In Compose, set 'Runtime executable path' "
+            f"({_RUNTIME_EXECUTABLE_KEY}) to the built runtime binary on this machine, "
+            f"for example {_RUNTIME_EXECUTABLE_EXAMPLE}.",
             code="runtime_executable_missing",
         )
     # Checked here, not left to Popen, so restart() can refuse it before it
     # stops the running runtime (#672).
     if not runtime_exe.is_file() or not os.access(runtime_exe, os.X_OK):
         raise LaunchConfigError(
-            f"Runtime executable '{runtime_exe}' does not exist or is not executable "
-            "(set it in the project's host paths).",
+            f"Runtime executable '{runtime_exe}' does not exist or is not executable. "
+            f"In Compose, set 'Runtime executable path' ({_RUNTIME_EXECUTABLE_KEY}) to an "
+            f"existing, executable runtime binary, for example {_RUNTIME_EXECUTABLE_EXAMPLE}.",
             code="runtime_executable_missing",
         )
     return [str(runtime_exe), "--config", launch_config]
@@ -1263,8 +1274,12 @@ def materialize_launch_config(project_dir: pathlib.Path, document: dict) -> path
         pid = entry.get("id")
         executable = provider_paths.get(pid, {}).get("executable") if isinstance(pid, str) else None
         if not executable:
+            # From the command token, so the example names this provider's binary.
+            example = _PROVIDER_EXECUTABLE_EXAMPLE.format(kind=canonical.command_kind(entry.get("command")) or "<kind>")
             raise LaunchConfigError(
-                f"No host executable configured for provider '{pid}' (set it in the project's paths).",
+                f"No host executable configured for provider '{pid}'. In Compose, set the provider's "
+                f"'Executable path' (host_paths.providers.{pid}.executable) to the built provider "
+                f"binary on this machine, for example {example}.",
                 code="provider_executable_missing",
             )
         entry["command"] = str(_resolve_executable_path(executable) or executable)

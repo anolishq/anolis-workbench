@@ -776,3 +776,81 @@ def retarget_project(project_dir: Path, new_machine_id: str) -> None:
 
     profile["machine_id"] = new_machine_id
     _write_yaml_atomic(project_dir / machine_profile.PROFILE_FILENAME, profile)
+
+
+def _edit_runtime_name_line(text: str, scalar: str) -> str:
+    """Rewrite the `name:` line of the top-level `runtime:` block, if it has one.
+
+    Only a `name:` at the block's own indent counts, so one nested deeper is
+    left alone. A trailing comment on the line is kept. Line by line, so the
+    cost is linear in the file. The caller checks the result by parsing it.
+    """
+    lines = text.splitlines(keepends=True)
+    in_runtime = False
+    indent: str | None = None
+    for i, line in enumerate(lines):
+        body = line.rstrip("\r\n")
+        if not in_runtime:
+            if body.split("#", 1)[0].rstrip() == "runtime:":
+                in_runtime = True
+            continue
+        stripped = body.lstrip(" \t")
+        if not stripped or stripped.startswith("#"):
+            continue
+        if len(stripped) == len(body):
+            break  # the next top-level key: the block has no name line
+        line_indent = body[: len(body) - len(stripped)]
+        if indent is None:
+            indent = line_indent
+        if line_indent != indent or not stripped.startswith("name:"):
+            continue
+        comment = ""
+        marker = stripped.find(" #")
+        if marker != -1:
+            comment = "  " + stripped[marker + 1 :]
+        lines[i] = f"{indent}name: {scalar}{comment}{line[len(body) :]}"
+        return "".join(lines)
+    return text
+
+
+def set_runtime_name(project_dir: Path, name: str) -> None:
+    """Set `runtime.name` in every runtime variant of a project.
+
+    The name is the machine's identity in telemetry and run ids (anolis#509),
+    so a project made from a template must not keep the template's. The line is
+    edited in place, as retarget_project edits paths, so the template's
+    comments stay. If the edited text does not parse to the same document with
+    only the name changed, the document is written out again instead.
+    """
+    scalar = yaml.safe_dump(name, default_flow_style=True).splitlines()[0]
+    profile = machine_profile.load_profile(project_dir)
+    runtime_profiles = profile.get("runtime_profiles")
+    if not isinstance(runtime_profiles, dict):
+        return
+    for rel in runtime_profiles.values():
+        if not isinstance(rel, str) or machine_profile.containment_error(rel) is not None:
+            continue
+        path = project_dir / rel
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        document = yaml.safe_load(text)
+        if not isinstance(document, dict):
+            continue
+        runtime = document.get("runtime")
+        if runtime is None:
+            runtime = {}
+        if not isinstance(runtime, dict):
+            continue
+        # A new mapping, not a deep copy: a deep copy keeps an aliased runtime
+        # block shared with its anchor, which would rename both.
+        expected = {**document, "runtime": {**runtime, "name": name}}
+        rewritten = _edit_runtime_name_line(text, scalar)
+        try:
+            edited = yaml.safe_load(rewritten)
+        except yaml.YAMLError:
+            edited = None
+        if edited != expected:
+            rewritten = yaml.safe_dump(expected, sort_keys=False)
+        if rewritten != text:
+            _write_text_atomic(path, rewritten)

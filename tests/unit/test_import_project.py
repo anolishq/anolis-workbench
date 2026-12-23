@@ -11,11 +11,14 @@ from __future__ import annotations
 import hashlib
 import json
 import pathlib
+import re
 import shutil
 
 import pytest
+import yaml
 
 from anolis_workbench.core import deploy, machine_profile, projects, provider_schemas
+from anolis_workbench.server.routes import compose
 
 FIXTURE = pathlib.Path(__file__).parent.parent / "fixtures" / "imported-profile"
 
@@ -170,10 +173,15 @@ def test_skew_on_an_imported_rig_is_derived_and_never_recorded(
     on a project that is read-only by design.
     """
     profile = source_dir / "machine-profile.yaml"
-    profile.write_text(
-        profile.read_text(encoding="utf-8").replace('version: "0.5.2"', 'version: "0.3.6"'),
-        encoding="utf-8",
-    )
+    text = profile.read_text(encoding="utf-8").replace('version: "0.5.2"', 'version: "0.3.6"')
+    # Pin ezo at whatever the workbench packages, so the "matching pin stays
+    # quiet" case below holds across ezo schema syncs. Assert the substitution
+    # landed: a silent no-op would leave a stale pin and a misleading failure.
+    ezo_version = (provider_schemas.get_envelope("ezo") or {}).get("provider_version")
+    assert ezo_version
+    text, replaced = re.subn(r'(repo: anolishq/anolis-provider-ezo\n\s+version: )"[^"]*"', rf'\1"{ezo_version}"', text)
+    assert replaced == 1, "the fixture's ezo components pin was not found"
+    profile.write_text(text, encoding="utf-8")
 
     _, warnings = projects.import_project(str(source_dir), "rig-a")
     assert not any("pinned at" in w for w in warnings), warnings
@@ -220,6 +228,133 @@ def test_duplicate_imported_is_verbatim(systems_root: pathlib.Path, source_dir: 
     assert doc["format"] == "machine-profile"
     assert doc["meta"]["name"] == "rig-b"
     assert _tree_digests(systems_root / "rig-b", exclude=(projects.SIDECAR_NAME,)) == _copied_subset(source_dir)
+
+
+def _loaded_yaml(root: pathlib.Path) -> dict[str, object]:
+    return {p.relative_to(root).as_posix(): yaml.safe_load(p.read_text("utf-8")) for p in root.rglob("*.yaml")}
+
+
+def test_editable_copy_of_an_import_keeps_every_setting_and_saves(
+    systems_root: pathlib.Path, source_dir: pathlib.Path
+) -> None:
+    """#579: the copy is the workbench's to edit, under its own deploy identity."""
+    projects.import_project(str(source_dir), "rig-a")
+    original = _tree_digests(systems_root / "rig-a")
+
+    doc = projects.duplicate_project("rig-a", "Rig_B", editable=True)
+
+    assert doc["authored"] is True
+    assert doc["profile"]["machine_id"] == "rig-b"
+    assert doc["meta"]["profile_dir_name"] == "rig-b"
+    assert "imported_from" not in doc["meta"]
+    assert doc["save_blockers"] == []
+    projects.save_project("Rig_B", projects.get_project("Rig_B"))
+
+    # The same settings as the import, after a save too, except the re-key.
+    def rekeyed(value: object) -> object:
+        return json.loads(json.dumps(value).replace("projects/imported-profile/", "projects/rig-b/"))
+
+    expected = rekeyed(_loaded_yaml(systems_root / "rig-a"))
+    assert isinstance(expected, dict)
+    expected["machine-profile.yaml"]["machine_id"] = "rig-b"
+    assert _loaded_yaml(systems_root / "Rig_B") == expected
+    tree = "behaviors/bioreactor_stir_dual_dosing.xml"
+    assert (systems_root / "Rig_B" / tree).read_bytes() == (systems_root / "rig-a" / tree).read_bytes()
+    # And the import is untouched.
+    assert _tree_digests(systems_root / "rig-a") == original
+    assert projects.get_project("rig-a")["authored"] is False
+
+
+def test_editable_copy_of_the_installed_project_is_an_ordinary_one(
+    systems_root: pathlib.Path, source_dir: pathlib.Path, tmp_path: pathlib.Path
+) -> None:
+    """It must not be taken for the installed machine, or replaced by its next sync."""
+    projects.sync_installed_project(source_dir, "rig-a", tmp_path / "prefix")
+    projects.duplicate_project("rig-a", "rig-b", editable=True)
+    assert projects.installed_from("rig-b") is None
+    with pytest.raises(ValueError, match="not the installed project"):
+        projects.sync_installed_project(source_dir, "rig-b", tmp_path / "prefix")
+
+
+def test_editable_copy_that_could_never_be_saved_is_refused(
+    systems_root: pathlib.Path, source_dir: pathlib.Path
+) -> None:
+    manual = source_dir / "config" / "anolis-runtime.bioreactor.manual.yaml"
+    text = manual.read_text(encoding="utf-8")
+    broken, count = re.subn(r"command: \S+", "command: /usr/local/bin/my-provider", text, count=1)
+    assert count == 1
+    manual.write_text(broken, encoding="utf-8")
+    projects.import_project(str(source_dir), "rig-a")
+
+    with pytest.raises(projects.NotEditableError) as exc_info:
+        projects.duplicate_project("rig-a", "rig-b", editable=True)
+    assert any("not a canonical deploy token" in e["message"] for e in exc_info.value.errors)
+    assert not (systems_root / "rig-b").exists()  # nothing half-copied
+    assert projects.duplicate_project("rig-a", "rig-c")["authored"] is False  # a verbatim copy still works
+
+
+def test_editable_copy_missing_only_a_schema_is_made_and_says_so(
+    systems_root: pathlib.Path, source_dir: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A schema can be imported afterwards, so it is no reason to refuse."""
+    projects.import_project(str(source_dir), "rig-a")
+    real = provider_schemas.resolve_for_profile
+    monkeypatch.setattr(
+        provider_schemas, "resolve_for_profile", lambda profile, kind: None if kind == "ezo" else real(profile, kind)
+    )
+    doc = projects.duplicate_project("rig-a", "rig-b", editable=True)
+    assert [b["path"] for b in doc["save_blockers"]] == ["$.providers.ezo0.kind"]
+    assert "provider import" in doc["save_blockers"][0]["message"]
+
+
+def test_editable_copy_refuses_a_deploy_directory_in_use(systems_root: pathlib.Path, source_dir: pathlib.Path) -> None:
+    projects.import_project(str(source_dir), "rig-a")
+    with pytest.raises(ValueError, match="would deploy into 'imported-profile'"):
+        projects.duplicate_project("rig-a", "Imported_Profile", editable=True)
+    assert not (systems_root / "Imported_Profile").exists()
+
+
+class _Handler:
+    def __init__(self, body: dict[str, object]) -> None:
+        self._body = body
+        self.status = 0
+        self.reply: dict[str, object] = {}
+
+    def _body_json(self) -> dict[str, object]:
+        return self._body
+
+    def _json(self, status: int, data: dict[str, object]) -> None:
+        self.status, self.reply = status, data
+
+
+def test_the_duplicate_route_makes_an_editable_copy_only_when_asked(
+    systems_root: pathlib.Path, source_dir: pathlib.Path
+) -> None:
+    projects.import_project(str(source_dir), "rig-a")
+    for name, extra, authored in (("rig-b", {}, False), ("rig-c", {"editable": True}, True)):
+        handler = _Handler({"new_name": name, **extra})
+        compose.duplicate_project(handler, "rig-a")
+        assert handler.status == 201
+        assert handler.reply["authored"] is authored
+
+    handler = _Handler({"new_name": "rig-d", "editable": "yes"})
+    compose.duplicate_project(handler, "rig-a")
+    assert handler.status == 400
+    assert not (systems_root / "rig-d").exists()
+
+
+def test_the_duplicate_route_says_why_a_copy_is_not_editable(
+    systems_root: pathlib.Path, source_dir: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reason = {"source": "canonical", "code": "canonical.validation", "path": "$", "message": "no such token"}
+    monkeypatch.setattr(projects, "validate_project_payload", lambda document, project_dir=None: [reason])
+    projects.import_project(str(source_dir), "rig-a")
+    handler = _Handler({"new_name": "rig-b", "editable": True})
+    compose.duplicate_project(handler, "rig-a")
+    assert handler.status == 400
+    assert handler.reply["code"] == "not_editable"
+    assert handler.reply["errors"] == [reason]
+    assert "rig-a" in str(handler.reply["error"])
 
 
 # ---------------------------------------------------------------------------

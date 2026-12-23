@@ -63,6 +63,10 @@ class ProjectValidationError(ValueError):
         self.errors = errors
 
 
+class NotEditableError(ProjectValidationError):
+    """Raised when an editable copy of a project could never be saved."""
+
+
 class ImportValidationError(ValueError):
     """Raised when a machine-profile directory fails import validation."""
 
@@ -893,6 +897,7 @@ def create_project_from_template(name: str, template: str) -> dict:
 
         machine_id = canonical.machine_id_from_name(name)
         canonical.retarget_project(pdir, machine_id)
+        canonical.set_runtime_name(pdir, machine_id)
 
         profile = machine_profile.load_profile(pdir)
         profile["display_name"] = name
@@ -941,16 +946,23 @@ def rename_project(old_name: str, new_name: str) -> None:
 
 
 @_serialized
-def duplicate_project(source_name: str, new_name: str) -> dict:
+def duplicate_project(source_name: str, new_name: str, *, editable: bool = False) -> dict:
+    """Copy a project to a new name.
+
+    A copy of an import is an import too, verbatim, unless `editable` is set:
+    then it becomes the workbench's own (#579). That keeps every setting, but
+    the workbench writes YAML without comments, so they go when it is saved.
+    """
     src = project_dir(source_name)
     if not src.exists():
         raise FileNotFoundError(f"Project '{source_name}' not found")
     if project_dir(new_name).exists():
         raise ValueError(f"Project '{new_name}' already exists")
     # An authored copy is re-keyed below, so it must not land on a name already
-    # in use. An imported copy keeps its source directory name by design (#226
-    # carries it verbatim) — that is recorded as a warning, not refused.
-    if canonical.is_authored(_read_sidecar(src)):
+    # in use. A verbatim copy of an import keeps its source directory name by
+    # design (#226) — that is recorded as a warning, not refused.
+    converting = editable and not canonical.is_authored(_read_sidecar(src))
+    if converting or canonical.is_authored(_read_sidecar(src)):
         _assert_deploy_dir_free(canonical.machine_id_from_name(new_name), new_name)
 
     shutil.copytree(
@@ -962,6 +974,9 @@ def duplicate_project(source_name: str, new_name: str) -> dict:
         pdir = project_dir(new_name)
         sidecar = _sidecar_or_default(pdir)
         sidecar["format"] = FORMAT_MACHINE_PROFILE
+        if converting:
+            sidecar["authored"] = True
+            sidecar["warnings"] = []  # they described the import, not this copy
         if canonical.is_authored(sidecar):
             # A copy must not deploy into the ORIGINAL's directory: install.sh
             # keys its path rewrites on the project dir name, so re-key every
@@ -969,6 +984,11 @@ def duplicate_project(source_name: str, new_name: str) -> dict:
             canonical.retarget_project(pdir, canonical.machine_id_from_name(new_name))
         meta = _meta_of(sidecar)
         meta.pop("created_by", None)  # a copy is the user's, not onboarding's (#424)
+        if converting:
+            # Not an import any more, and never the installed machine's project,
+            # which a later sync would replace (#722).
+            meta.pop("imported_from", None)
+            meta.pop("installed_from", None)
         meta["name"] = new_name
         meta["created"] = datetime.now(timezone.utc).isoformat()
         if canonical.is_authored(sidecar):
@@ -980,10 +1000,19 @@ def duplicate_project(source_name: str, new_name: str) -> dict:
                 warnings = sidecar.get("warnings")
                 sidecar["warnings"] = ([*warnings] if isinstance(warnings, list) else []) + [conflict]
         canonical.write_sidecar(pdir, sidecar)
+        document = get_project(new_name)
+        if editable:
+            # A missing config schema can be imported later, so it only blocks
+            # saving until then. Anything else would block it for good.
+            blockers = validate_project_payload(document, project_dir=pdir)
+            fatal = [b for b in blockers if b["code"] != "provider.unknown_kind"]
+            if fatal:
+                raise NotEditableError(fatal)
+            document["save_blockers"] = blockers
     except Exception:
         paths_module.rmtree_within(project_dir(new_name), SYSTEMS_ROOT, ignore_errors=True)
         raise
-    return get_project(new_name)
+    return document
 
 
 @_serialized

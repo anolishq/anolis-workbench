@@ -38,11 +38,44 @@ Upgrade notes:
   `anolis-workbench`, no longer stops the machine. Stop it from Commission,
   or from the next workbench start.
 
+### Added
+
+- **Projects can be renamed, copied and deleted from Home (#579).** "Edit a copy"
+  turns an imported project into one the workbench can edit, under its own machine
+  ID. Every setting is kept, but comments in the config files are not: the import
+  keeps them. Deleting a project made in the workbench asks for its name. The
+  project installed on this machine can be copied, not renamed or deleted, because
+  the workbench imports it again at every start. An import that fell behind its
+  source can now be deleted and imported again (#558).
+- **A Help link in the top bar** opens the workbench documentation in the
+  browser (#577).
+
 ### Fixed
 
 - Operate's event-stream proxy ends the stream quietly when the runtime stops
   mid-stream (#959). The runtime's chunked response then has no final chunk,
   or its connection is reset, and the proxy logged an unhandled traceback.
+- **A new project is named after its machine.** A project created from a
+  template sets `runtime.name` to its `machine_id` in every runtime variant.
+  It used to keep the template's `anolis-main`, so every project made from
+  `sim-quickstart` wrote telemetry and started run ids under the same name
+  (anolishq/anolis#509). Existing projects keep their name, and a copy still
+  keeps its source's.
+- **A launch refused for a missing executable says which field to set.**
+  The message for a provider, or for the runtime, now names the field as
+  Compose labels it ("Executable path", "Runtime executable path"), the
+  project document key it is stored under, and an example of a valid path,
+  instead of "set it in the project's paths". Preflight does not yet say that
+  a hardware project cannot dev-launch on a host without its bus (#573).
+- **A provider form's "+ Add" buttons are told apart, and its address box says
+  what it takes.** Each list's button is named for its list ("Add to Manual
+  addresses", "Add to devices") instead of every one reading "+ Add" to a screen
+  reader, and an empty address box suggests `0x0A` or a decimal such as `10`
+  (#600).
+- **The topbar runtime indicator no longer colours normal states.** Running
+  was green and Stopped was red, which disagreed with the grey OK badges. Both
+  are now neutral. A fault is not coloured here yet, because the topbar's
+  status carries no fault state (#570).
 - **An install made while the workbench runs reaches Operate.** The
   workbench imported the project install.sh put under `/opt/anolis` only when
   it started, so after an upgrade Operate kept the old panel, its fields read

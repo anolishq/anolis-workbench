@@ -80,6 +80,11 @@ def test_a_missing_runtime_executable_is_a_422(
     assert handler.body is not None
     assert handler.body["code"] == "runtime_executable_missing"
     assert message in handler.body["error"]
+    # The refusal names the field as the form labels it, the document key, and
+    # what a valid value looks like (#573).
+    assert "'Runtime executable path'" in handler.body["error"]
+    assert "host_paths.runtime_executable" in handler.body["error"]
+    assert "for example /home/you/anolis/build/dev-release/core/anolis-runtime." in handler.body["error"]
     assert routes["stopped"] == 0
 
 
@@ -95,6 +100,9 @@ def test_a_missing_provider_executable_is_a_422(routes: dict[str, Any], canonica
     assert handler.body is not None
     assert handler.body["code"] == "provider_executable_missing"
     assert "sim0" in handler.body["error"]
+    assert "'Executable path'" in handler.body["error"]
+    assert "host_paths.providers.sim0.executable" in handler.body["error"]
+    assert "/build/dev-release/anolis-provider-sim." in handler.body["error"]
     assert routes["stopped"] == 0
 
 
