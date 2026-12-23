@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import json
 import os
@@ -315,7 +316,14 @@ def proxy_runtime(handler, method: str, raw_path: str) -> None:
                 while True:
                     # read1, not read: read(4096) waits for 4096 bytes, so events
                     # sat in the proxy and a closed tab went unnoticed (#616).
-                    chunk = response.read1(4096)
+                    try:
+                        chunk = response.read1(4096)
+                    except (http.client.HTTPException, OSError):
+                        # The runtime stopped mid-stream: no terminating chunk
+                        # (IncompleteRead), or a reset connection. The end of
+                        # its stream, not an error (#959).
+                        handler.close_connection = True
+                        break
                     if not chunk:
                         break
                     try:
