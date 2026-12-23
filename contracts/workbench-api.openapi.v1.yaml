@@ -324,6 +324,15 @@ paths:
         for authored projects re-keys machine_id and every project path token
         in the copy — without that the copy would deploy into the ORIGINAL's
         directory. Returns the full project document of the new project (201).
+
+        A copy of an imported project is imported too, and read-only. With
+        `editable: true` it becomes an authored project, re-keyed the same way,
+        with every setting kept. YAML comments are lost once the workbench
+        rewrites a file. If the workbench could never save the copy, none is
+        made, and the answer is 400 with code `not_editable` and the reasons in
+        `errors`. A missing provider config schema is not such a reason: the
+        copy is made, and `save_blockers` in the document lists what to import
+        before it can be saved.
       parameters:
         - $ref: "#/components/parameters/ProjectName"
       requestBody:
@@ -338,6 +347,13 @@ paths:
                   type: string
                   pattern: '^[a-zA-Z0-9_-]{1,64}$'
                   description: Name for the duplicated project
+                editable:
+                  type: boolean
+                  default: false
+                  description: >-
+                    Make the copy an authored project the workbench can edit.
+                    No effect on a project that is already authored, apart from
+                    the save check.
               additionalProperties: true
       responses:
         "201":
@@ -1055,6 +1071,13 @@ components:
           description: >-
             Persisted advisory warnings (import-time checks, or migration
             notes such as component pins that could not be carried over).
+        save_blockers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ValidationErrorItem"
+          description: >-
+            Only in the answer to a duplicate with `editable: true`: what must be
+            fixed before the copy can be saved. Empty when nothing is.
       additionalProperties: true
 
     TemplateSummary:

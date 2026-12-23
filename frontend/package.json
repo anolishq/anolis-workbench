@@ -25,7 +25,7 @@
     "smoke:install": "playwright install --with-deps chromium firefox"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@sveltejs/vite-plugin-svelte": "^7.1.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/svelte": "^5.3.1",

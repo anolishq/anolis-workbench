@@ -206,9 +206,22 @@ def duplicate_project(handler, name: str) -> None:
     if err:
         handler._json(400, {"error": err or "new_name required"})
         return
+    editable = body.get("editable", False)
+    if not isinstance(editable, bool):
+        handler._json(400, {"error": "editable must be true or false"})
+        return
     try:
-        system = projects_module.duplicate_project(name, new_name)
+        system = projects_module.duplicate_project(name, new_name, editable=editable)
         handler._json(201, system)
+    except projects_module.NotEditableError as exc:
+        handler._json(
+            400,
+            {
+                "error": f"Project '{name}' can't be copied for editing: the workbench could not save the copy",
+                "code": "not_editable",
+                "errors": exc.errors,
+            },
+        )
     except projects_module.ProjectValidationError as exc:
         handler._json(
             500,
