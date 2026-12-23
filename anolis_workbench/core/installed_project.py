@@ -92,6 +92,13 @@ def _installed_profile(prefix: pathlib.Path) -> str | None:
     return profile
 
 
+def is_current(name: str, prefix: pathlib.Path) -> bool:
+    """Whether project `name` is the one the prefix's manifest names now. An
+    earlier install into the same prefix keeps its installed_from mark (#559)."""
+    profile = _installed_profile(prefix)
+    return profile is not None and name in (profile, f"{profile}-installed")
+
+
 def _project_name(profile: str) -> str | None:
     """`profile`, or `<profile>-installed` when a project of the user's own
     holds that name; None when both are taken by projects that are not ours."""

@@ -58,6 +58,40 @@ def test_the_installed_project_is_named_even_after_another_on_its_port(
     assert found is not None and found["project"] == PROFILE
 
 
+def test_a_port_only_one_project_claims_names_that_project(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A runtime started by hand, or a tunnel, on a port no other project uses
+    is that project's: the port ties it, and Operate stays reachable."""
+    monkeypatch.setattr(launcher, "_external_candidates", lambda: [("solo", "127.0.0.1", 8091, False)])
+    _answering(monkeypatch, 8091)
+    found = launcher._discover_external_runtime()
+    assert found is not None and found["project"] == "solo"
+
+
+def test_an_older_install_of_the_same_prefix_is_not_tied(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two installs into one prefix leave both projects marked installed_from;
+    only the one the prefix's manifest names now is tied to its runtime."""
+    root = tmp_path / "opt-anolis"
+    (root / "config").mkdir(parents=True)
+    (root / "config" / "runtime.yaml").write_text(f"http:\n  port: {PORT}\n", encoding="utf-8")
+    for profile in ("aaa-old", "zzz-new"):
+        shutil.rmtree(root / "projects", ignore_errors=True)
+        shutil.copytree(FIXTURE, root / "projects" / profile)
+        (root / "manifest.json").write_text(
+            json.dumps({"schema_version": 1, "profile": profile, "version": "0.6.0", "prefix": str(root)}),
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(installed_project, "_last_signature", None)
+        installed_project.sync(root)
+    monkeypatch.setattr(launcher, "_candidates", None)
+    tied = {name for name, _bind, _port, is_tied in launcher._external_candidates() if is_tied}
+    assert tied == {"zzz-new"}
+    _answering(monkeypatch, PORT)
+    found = launcher._discover_external_runtime()
+    assert found is not None and found["project"] == "zzz-new"
+
+
 def test_a_runtime_no_install_ties_to_a_project_is_running_without_a_name(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         launcher,
@@ -71,15 +105,29 @@ def test_a_runtime_no_install_ties_to_a_project_is_running_without_a_name(monkey
         "pid": None,
         "managed": False,
         "external": True,
+        "untied_runtime": "http://127.0.0.1:8080",
     }
 
 
 def test_status_says_running_with_no_project(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(launcher, "_discover_running_runtime", lambda clean_stale=False: None)
-    monkeypatch.setattr(launcher, "_external_candidates", lambda: [("sim", "127.0.0.1", 8080, False)])
+    monkeypatch.setattr(
+        launcher, "_external_candidates", lambda: [("sim", "127.0.0.1", 8080, False), ("rig", "127.0.0.1", 8080, False)]
+    )
     _answering(monkeypatch, 8080)
     status = launcher.get_status()
     assert (status["running"], status["active_project"], status["external"]) == (True, None, True)
+    assert status["untied_runtime"] == "http://127.0.0.1:8080"
+
+
+def test_operate_reaches_an_untied_runtime_where_it_answered(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its software stop must stay reachable, whatever project it runs."""
+    monkeypatch.setattr(
+        launcher,
+        "get_status",
+        lambda: {"running": True, "active_project": None, "external": True, "untied_runtime": "http://127.0.0.1:8080"},
+    )
+    assert operate._runtime_base() == ("http://127.0.0.1:8080", None, 200)
 
 
 def test_operate_says_how_to_reach_a_runtime_tied_to_no_project(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -91,7 +139,9 @@ def test_operate_says_how_to_reach_a_runtime_tied_to_no_project(monkeypatch: pyt
 
 def test_stopping_a_project_names_no_other_when_none_is_tied(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(launcher, "_discover_running_runtime", lambda clean_stale=False: None)
-    monkeypatch.setattr(launcher, "_external_candidates", lambda: [("sim", "127.0.0.1", 8080, False)])
+    monkeypatch.setattr(
+        launcher, "_external_candidates", lambda: [("sim", "127.0.0.1", 8080, False), ("rig", "127.0.0.1", 8080, False)]
+    )
     _answering(monkeypatch, 8080)
     with pytest.raises(RuntimeError) as err:
         launcher.stop("sim")
