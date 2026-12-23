@@ -52,6 +52,11 @@ Upgrade notes:
 
 ### Fixed
 
+- Operate keeps the software stop's not-covered chip under `hooks`,
+  `setpoints` and `zero` when the runtime's version cannot be read, such as
+  `dev` or a four-part version (#831). The chip disappeared, as if from a
+  runtime older than 0.1.45. Only a version that parses and is older now
+  takes the older meaning.
 - **A new project is named after its machine.** A project created from a
   template sets `runtime.name` to its `machine_id` in every runtime variant.
   It used to keep the template's `anolis-main`, so every project made from

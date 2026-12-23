@@ -118,11 +118,9 @@ describe("Operate.svelte — the safe-state note (#346)", () => {
     });
   });
 
-  describe.each([
-    ['0.1.44', '0.1.44'],
-    ['an unknown version', ''],
-    ['an unparsable version', 'dev-build'],
-  ])('at %s, where the count is functions with no matching setpoint', (_label, version) => {
+  // Only a version that parses as older takes this meaning; one that cannot be
+  // read keeps the newer one (wb#831, operate-stop-card.test.ts).
+  describe.each([['0.1.44', '0.1.44']])('at %s, where the count is functions with no matching setpoint', (_label, version) => {
     it.each([
       ['hooks', 7],
       ['zero', 3],
