@@ -57,6 +57,10 @@ Upgrade notes:
   `dev` or a four-part version (#831). The chip disappeared, as if from a
   runtime older than 0.1.45. Only a version that parses and is older now
   takes the older meaning.
+- A trip-recovery step that leaves out a required bool argument is refused with
+  `Missing required argument`, and one that leaves out an optional bool sends
+  none, so the provider's default applies (#937). Both were sent as `false`.
+  The interactive form's checkbox still sends `false` when unticked.
 - Operate's event-stream proxy ends the stream quietly when the runtime stops
   mid-stream (#959). The runtime's chunked response then has no final chunk,
   or its connection is reset, and the proxy logged an unhandled traceback.

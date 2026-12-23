@@ -887,7 +887,7 @@
           provider_id: providerId,
           device_id: deviceId,
           function_id: func.function_id,
-          args: buildArgsPayload(func, form),
+          args: buildArgsPayload(func, form, true),
         }),
       });
       return true;
@@ -972,9 +972,15 @@
     return typeof v === "string" ? v : "";
   }
 
+  /**
+   * `fromProfile`: the values are a profile step's, not a form's. A bool the
+   * step leaves out is then missing, as any other argument is, rather than the
+   * unticked checkbox's false (wb#937).
+   */
   function buildArgsPayload(
     func: FunctionSpec,
     formData: Record<string, unknown>,
+    fromProfile = false,
   ): Record<string, TypedValue> {
     const INT64_MIN = -9223372036854775808n;
     const INT64_MAX = 9223372036854775807n;
@@ -987,6 +993,11 @@
       const argType = argDef.type || "string";
       const raw = formData[funcFormField(specArgs, i)];
       if (argType === "bool") {
+        if (fromProfile && typeof raw !== "boolean") {
+          if (argDef.required !== false)
+            throw new Error(`Missing required argument: ${argDef.name}`);
+          continue;
+        }
         // Only a real boolean counts: a value kept from another type, such as
         // the text "false" from when this arg was a string, is unset (#840).
         args[argDef.name] = { type: "bool", bool: raw === true };
