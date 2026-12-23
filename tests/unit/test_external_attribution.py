@@ -14,7 +14,7 @@ import shutil
 
 import pytest
 
-from anolis_workbench.core import installed_project, launcher
+from anolis_workbench.core import installed_project, launcher, paths, projects
 from anolis_workbench.server.routes import operate
 
 FIXTURE = pathlib.Path(__file__).parent.parent / "fixtures" / "imported-profile"
@@ -65,6 +65,19 @@ def test_a_port_only_one_project_claims_names_that_project(monkeypatch: pytest.M
     _answering(monkeypatch, 8091)
     found = launcher._discover_external_runtime()
     assert found is not None and found["project"] == "solo"
+
+
+def test_localhost_and_127_0_0_1_are_one_port(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two projects on port 8080, one written as localhost: the port is shared,
+    so neither is named."""
+    docs = {"a": {"bind": "localhost", "port": 8080}, "b": {"bind": "127.0.0.1", "port": 8080}}
+    for name in docs:
+        (paths.SYSTEMS_ROOT / name).mkdir(parents=True)
+    monkeypatch.setattr(projects, "get_project", lambda name: {"name": name})
+    monkeypatch.setattr(launcher, "active_runtime_config", lambda doc: {"http": docs[doc["name"]]})
+    _answering(monkeypatch, 8080)
+    found = launcher._discover_external_runtime()
+    assert found is not None and found["project"] is None
 
 
 def test_an_older_install_of_the_same_prefix_is_not_tied(

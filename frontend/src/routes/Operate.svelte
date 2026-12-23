@@ -1734,7 +1734,9 @@
               tunnel the runtime's port (<code>
                 ssh -L 8080:127.0.0.1:8080 &lt;user&gt;@&lt;device&gt;
               </code>) and start this workbench with
-              <code>ANOLIS_WORKBENCH_RUNTIME_URL=http://127.0.0.1:8080</code>. A runtime with
+              <code>ANOLIS_WORKBENCH_RUNTIME_URL=http://127.0.0.1:8080</code>. The workbench
+              operates it as the one project here whose runtime uses that local port, so pick a port
+              no other project uses. A runtime with
               <code>auth_enabled: true</code> also needs
               <code>ANOLIS_WORKBENCH_RUNTIME_TOKEN</code>, the <code>ANOLIS_API_TOKEN</code> in
               <code>/etc/anolis/runtime.env</code> on an installed device.

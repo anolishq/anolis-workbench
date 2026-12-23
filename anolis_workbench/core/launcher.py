@@ -424,7 +424,9 @@ def _external_candidates() -> list[tuple[str, str, int, bool]]:
         if not isinstance(http, dict):
             continue
         bind = http.get("bind") or "127.0.0.1"
-        if bind in ("0.0.0.0", ""):
+        # One spelling per address, so two projects on one port are seen as
+        # sharing it whatever they wrote (#559).
+        if bind in ("0.0.0.0", "", "localhost"):
             bind = "127.0.0.1"
         # Only auto-detect a loopback-bound runtime. A non-loopback bind is a
         # remote/LAN target, reached explicitly via ANOLIS_WORKBENCH_RUNTIME_URL
