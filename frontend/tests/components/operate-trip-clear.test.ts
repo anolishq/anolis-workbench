@@ -50,6 +50,13 @@ const CAPS: Record<string, unknown> = {
             { name: "value", type: "string", required: true },
           ],
         },
+        {
+          // wb#937: a required and an optional bool.
+          function_id: 10,
+          name: "set_output",
+          category: "ACTUATE",
+          args: [bool("enable"), { name: "invert", type: "bool", required: false }],
+        },
       ],
     },
   },
@@ -509,6 +516,62 @@ describe("Operate.svelte — a guided clear for watchdog-tripped boards (wb#572)
     ).toBeInTheDocument();
     expect(step(4)).not.toHaveTextContent("Done");
     expect(actionPosts(rt).map((p) => p.body?.function_id)).toEqual([6]);
+  });
+
+  it("refuses a step that leaves out a required bool, and sends nothing (wb#937)", async () => {
+    const rt = fakeRuntime({
+      latched: false,
+      mode: "MANUAL",
+      operator: {
+        trip_recovery: [
+          {
+            device: "bread0/dcmt0",
+            after_clear: [
+              { label: "Set brakes", function: "set_brake", args: { motor1_brake: true } },
+            ],
+          },
+        ],
+      },
+    });
+    await fireEvent.click(
+      await screen.findByRole("button", { name: "Clear the watchdog trip on bread0/dcmt0…" }),
+    );
+    await press(3, "Clear the trip");
+    await waitFor(() => expect(step(3)).toHaveTextContent("Done"));
+    await press(4, "Set brakes");
+
+    expect(
+      await within(step(4)).findByText(/Missing required argument: motor2_brake/),
+    ).toBeInTheDocument();
+    expect(step(4)).not.toHaveTextContent("Done");
+    expect(actionPosts(rt).map((p) => p.body?.function_id)).toEqual([6]);
+  });
+
+  it("leaves out an optional bool the step does not give, so the provider's default applies (wb#937)", async () => {
+    const rt = fakeRuntime({
+      latched: false,
+      mode: "MANUAL",
+      operator: {
+        trip_recovery: [
+          {
+            device: "bread0/dcmt0",
+            after_clear: [{ label: "Enable", function: "set_output", args: { enable: true } }],
+          },
+        ],
+      },
+    });
+    await fireEvent.click(
+      await screen.findByRole("button", { name: "Clear the watchdog trip on bread0/dcmt0…" }),
+    );
+    await press(3, "Clear the trip");
+    await waitFor(() => expect(step(3)).toHaveTextContent("Done"));
+    await press(4, "Enable");
+    await waitFor(() => expect(step(4)).toHaveTextContent("Done"));
+    expect(
+      actionPosts(rt)
+        .slice(1)
+        .map((p) => p.body?.args),
+    ).toEqual([{ enable: { type: "bool", bool: true } }]);
   });
 
   it("refuses a step whose argument the function doesn't take, and sends nothing", async () => {
