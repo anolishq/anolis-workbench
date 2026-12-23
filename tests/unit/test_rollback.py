@@ -76,4 +76,6 @@ def test_the_rollback_cli_takes_install_sh(monkeypatch: pytest.MonkeyPatch, caps
     monkeypatch.setattr("sys.argv", ["anolis-provision", "rollback", "--install-sh", "/media/bundle/install.sh"])
     assert provision_cli.main() == 0
     assert seen == [Path("/media/bundle/install.sh")]
-    assert "Script:   install.sh from /media/bundle/install.sh" in capsys.readouterr().out
+    out = capsys.readouterr()
+    assert "Script:   install.sh from /media/bundle/install.sh" in out.out
+    assert "/media/bundle/install.sh is not checked against a release's SHA256SUMS" in out.err

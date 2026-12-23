@@ -950,7 +950,7 @@ def test_run_rollback_falls_back_to_the_latest_release_and_says_so(monkeypatch: 
 def test_run_rollback_runs_offline_from_a_cached_verified_install_sh(monkeypatch: pytest.MonkeyPatch) -> None:
     """A copy a deploy fetched and checked earlier needs no network (#669)."""
     _offline(monkeypatch)
-    (deploy.INSTALL_SH_CACHE_DIR / "install-0.18.2.sh").write_bytes(b"# cached 0.18.2\n")
+    _kept()
     executor = _Target("0.18.2")
     deploy.run_rollback(executor)
     assert executor.files[f"{STAGING}/install.sh"] == b"# cached 0.18.2\n"
@@ -971,6 +971,38 @@ def test_run_rollback_runs_offline_from_a_given_install_sh(
     )
     assert executor.files[f"{STAGING}/install.sh"] == b"# from the bundle\n"
     assert ("unverified", f"install.sh from {given} is not checked against a release's SHA256SUMS") in events
+
+
+def _kept(version: str = "0.18.2", data: bytes = b"# cached 0.18.2\n") -> pathlib.Path:
+    deploy.INSTALL_SH_CACHE_DIR.chmod(0o700)
+    path = deploy.INSTALL_SH_CACHE_DIR / f"install-{version}.sh"
+    path.write_bytes(data)
+    path.chmod(0o600)
+    return path
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        pytest.param(lambda p: p.chmod(0o666), id="file-writable-by-others"),
+        pytest.param(lambda p: p.parent.chmod(0o777), id="directory-writable-by-others"),
+        pytest.param(
+            lambda p: (p.rename(p.with_suffix(".real")), p.symlink_to(p.with_suffix(".real"))),
+            id="file-is-a-symlink",
+        ),
+    ],
+)
+def test_run_rollback_never_runs_a_kept_copy_others_could_have_written(
+    monkeypatch: pytest.MonkeyPatch, spoil: Callable[[pathlib.Path], Any]
+) -> None:
+    """A rollback runs the kept copy as root: one that someone else could
+    have put there is not used (#669). Offline, that leaves nothing to run."""
+    _offline(monkeypatch)
+    spoil(_kept())
+    executor = _Target("0.18.2")
+    with pytest.raises(deploy.DeployError, match="--install-sh"):
+        deploy.run_rollback(executor)
+    assert executor.files == {}
 
 
 def test_run_rollback_offline_with_nothing_cached_names_the_way_out(monkeypatch: pytest.MonkeyPatch) -> None:

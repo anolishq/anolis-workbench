@@ -56,7 +56,8 @@ Upgrade notes:
   release of install.sh, read from the runtime's `--version` or else
   `manifest.json`, not always the latest release's, and says which. Every
   install.sh that passes its release check is kept under `install-sh/` in
-  the data directory, and a rollback uses that copy offline. `anolis-provision
+  the data directory, and a rollback uses that copy offline when it is
+  this user's alone. `anolis-provision
   rollback --install-sh <path>` runs a given copy, such as an offline
   bundle's. It used to need GitHub for both the release lookup and the
   download, even with `ANOLIS_WB_RELEASE_PINS` set.

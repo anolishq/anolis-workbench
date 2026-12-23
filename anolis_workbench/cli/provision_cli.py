@@ -964,6 +964,9 @@ def _run_rollback(args: argparse.Namespace) -> int:
     print(f"  Target:   {target_label}")
     print(f"  Prefix:   {args.install_prefix}")
     print()
+    if args.install_sh:
+        # Said before it runs as root, not only after a successful run.
+        print(f"WARNING: {args.install_sh} is not checked against a release's SHA256SUMS.", file=sys.stderr)
 
     result = rollback_module.rollback(
         args.install_prefix,

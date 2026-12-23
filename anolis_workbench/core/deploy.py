@@ -21,6 +21,7 @@ import pathlib
 import re
 import shlex
 import shutil
+import stat
 import tempfile
 import time
 from dataclasses import dataclass, field
@@ -373,6 +374,34 @@ def _cached_install_sh(version: str) -> pathlib.Path:
     return INSTALL_SH_CACHE_DIR / f"install-{version}.sh"
 
 
+def _only_mine(st: os.stat_result) -> bool:
+    """Owned by this user, and writable by nobody else."""
+    return st.st_uid == os.getuid() and not st.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+
+
+def _read_kept_install_sh(version: str) -> bytes | None:
+    """The kept copy of install.sh `version`, or None when there is none or
+    it cannot be trusted. A rollback runs it as root, so the directory and the
+    file must be this user's alone, and the file no symlink (#669)."""
+    path = _cached_install_sh(version)
+    try:
+        if not _only_mine(os.lstat(INSTALL_SH_CACHE_DIR)) or not INSTALL_SH_CACHE_DIR.is_dir():
+            logger.warning("not using %s: it is not this user's alone", INSTALL_SH_CACHE_DIR)
+            return None
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        return None
+    except OSError:
+        logger.warning("not using %s", path, exc_info=True)
+        return None
+    with os.fdopen(fd, "rb") as fh:
+        st = os.fstat(fh.fileno())
+        if not stat.S_ISREG(st.st_mode) or not _only_mine(st):
+            logger.warning("not using %s: it is not a file this user's alone", path)
+            return None
+        return fh.read()
+
+
 def _keep_verified_install_sh(version: str, data: bytes) -> None:
     """Keep a verified install.sh for a later offline rollback, owner-only.
 
@@ -382,6 +411,9 @@ def _keep_verified_install_sh(version: str, data: bytes) -> None:
     tmp: str | None = None
     try:
         INSTALL_SH_CACHE_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if not _only_mine(os.lstat(INSTALL_SH_CACHE_DIR)):
+            logger.warning("not keeping install.sh v%s: %s is not this user's alone", version, INSTALL_SH_CACHE_DIR)
+            return
         fd, tmp = tempfile.mkstemp(dir=INSTALL_SH_CACHE_DIR, prefix=".install-", suffix=".partial")
         with os.fdopen(fd, "wb") as fh:
             fh.write(data)
@@ -474,9 +506,9 @@ def run_rollback(
             )
         else:
             version, why = _rollback_version(executor, prefix)
-            cached = _cached_install_sh(version)
-            if cached.is_file():
-                script, warning, how = cached.read_bytes(), None, "kept from an earlier verified download"
+            kept = _read_kept_install_sh(version)
+            if kept is not None:
+                script, warning, how = kept, None, "kept from an earlier verified download"
             else:
                 try:
                     path, warning = fetch_install_sh(version, pathlib.Path(td))
