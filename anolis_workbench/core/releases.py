@@ -5,8 +5,9 @@ Shared by the exporter (machine-profile component pins) and deploy
 degrade gracefully.
 
 Set ANOLIS_WB_RELEASE_PINS to a JSON object ({"repo": "version", ...}) to
-pin lookups without touching the network — for air-gapped use and for
-tests that need deterministic exports across processes.
+pin lookups without touching the network, for tests that need deterministic
+exports across processes. It pins only the lookup: downloads still need the
+network. An offline rollback uses a kept install.sh or `--install-sh` (#669).
 """
 
 from __future__ import annotations

@@ -52,6 +52,14 @@ Upgrade notes:
 
 ### Fixed
 
+- Rollback runs with no network (#669). It runs the installed runtime's
+  release of install.sh, read from the runtime's `--version` or else
+  `manifest.json`, not always the latest release's, and says which. Every
+  install.sh that passes its release check is kept under `install-sh/` in
+  the data directory, and a rollback uses that copy offline. `anolis-provision
+  rollback --install-sh <path>` runs a given copy, such as an offline
+  bundle's. It used to need GitHub for both the release lookup and the
+  download, even with `ANOLIS_WB_RELEASE_PINS` set.
 - Operate keeps the software stop's not-covered chip under `hooks`,
   `setpoints` and `zero` when the runtime's version cannot be read, such as
   `dev` or a four-part version (#831). The chip disappeared, as if from a
