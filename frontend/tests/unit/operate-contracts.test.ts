@@ -1033,6 +1033,10 @@ describe("versionBelow (wb#831)", () => {
       expect(versionBelow(version, "0.1.45")).toBe(false);
     },
   );
+
+  it("is never below a minimum it cannot read", () => {
+    expect(versionBelow("0.1.44", "next")).toBe(false);
+  });
 });
 
 describe("extractStopChain (wb#631)", () => {
