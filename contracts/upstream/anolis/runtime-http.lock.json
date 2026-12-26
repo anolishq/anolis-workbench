@@ -3,15 +3,15 @@
   "source": {
     "repo": "anolishq/anolis",
     "path": "schemas/http/runtime-http.openapi.v0.yaml",
-    "tag": "v0.18.0"
+    "tag": "v0.19.0"
   },
   "distribution": {
     "mode": "release-artifact",
     "asset_format": "tar-member",
     "release": {
       "repo": "anolishq/anolis",
-      "tag": "v0.18.0",
-      "asset": "anolis-0.18.0-runtime-http-schema.tar.gz",
+      "tag": "v0.19.0",
+      "asset": "anolis-0.19.0-runtime-http-schema.tar.gz",
       "manifest_asset": "runtime-http-schema-manifest.json"
     },
     "schema_sha256": "61734dd235acc97a587abe74406344b28e956dd38c6585395c77ca821fb6df02",
