@@ -60,6 +60,9 @@ Upgrade notes:
   save into it as the running project. A runtime on a shared port now reads
   "A runtime is running"; Operate says why it cannot operate it, and its
   software stop still reaches it.
+- A runtime on the install prefix's port is not named after an earlier
+  install of that prefix when the manifest names another project, one that
+  failed to import (#1044). It reads "A runtime is running".
 - Rollback runs with no network (#669). It runs the installed runtime's
   release of install.sh, read from the runtime's `--version` or else
   `manifest.json`, not always the latest release's, and says which. Every

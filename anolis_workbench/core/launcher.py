@@ -314,7 +314,9 @@ def _discover_external_runtime() -> dict | None:
     The project the prefix's manifest names is tied to the runtime on its port
     and probed first. Any other port that answers names its project only when
     no other project claims that port; a shared port names none, and the
-    runtime is reported with its address alone (#559).
+    runtime is reported with its address alone (#559). An earlier install the
+    manifest no longer names claims its port without a name, so it is never
+    named for the runtime there (#1044).
     """
     candidates = _external_candidates()
     for project, bind, port, tied in candidates:
@@ -327,7 +329,7 @@ def _discover_external_runtime() -> dict | None:
         probed.add((bind, port))
         if _runtime_alive(bind, port):
             claimants = [name for name, b, p, _ in candidates if (b, p) == (bind, port)]
-            if len(claimants) == 1:
+            if len(claimants) == 1 and claimants[0] is not None:
                 return _external_snapshot(claimants[0])
             snapshot = _external_snapshot(None)
             snapshot["untied_runtime"] = f"http://{_url_host(bind)}:{port}"
@@ -347,7 +349,7 @@ def _external_snapshot(project: str | None) -> dict:
 # under (wb#754): (key, prefixes, candidates). Finding them loads every
 # project's document and the installed config, which on a Pi made each
 # /api/status poll 0.1-0.3 s.
-_candidates: tuple[tuple, tuple[str, ...], list[tuple[str, str, int, bool]]] | None = None
+_candidates: tuple[tuple, tuple[str, ...], list[tuple[str | None, str, int, bool]]] | None = None
 
 
 def _stat(path: str) -> tuple[int, int] | None:
@@ -381,11 +383,13 @@ def _candidates_key(prefixes: tuple[str, ...]) -> tuple:
     return tuple(files)
 
 
-def _external_candidates() -> list[tuple[str, str, int, bool]]:
+def _external_candidates() -> list[tuple[str | None, str, int, bool]]:
     """(project, bind, port, tied) for each project whose runtime would be on
     loopback, in project order: the installed project where install.sh's
     health probe looks (#722), tied to it by the install, and any other at its
-    active variant's http port, which ties nothing (#559)."""
+    active variant's http port, which ties nothing (#559). An earlier install
+    the prefix's manifest no longer names is listed with project None: its
+    port is still probed, but it names nothing (#1044)."""
     global _candidates
     cached = _candidates
     if cached is not None and cached[0] == _candidates_key(cached[1]):
@@ -399,7 +403,7 @@ def _external_candidates() -> list[tuple[str, str, int, bool]]:
     from anolis_workbench.core import installed_project as installed_project_module
     from anolis_workbench.core import projects as projects_module
 
-    candidates: list[tuple[str, str, int, bool]] = []
+    candidates: list[tuple[str | None, str, int, bool]] = []
     prefixes: list[str] = []
     for project_dir in sorted(systems_dir.iterdir()):
         if not project_dir.is_dir():
@@ -409,9 +413,10 @@ def _external_candidates() -> list[tuple[str, str, int, bool]]:
             prefixes.append(prefix)
         installed = installed_runtime_target(project_dir.name)
         if installed is not None:
-            # Tied only when the prefix's manifest names this project now.
-            tied = prefix is not None and installed_project_module.is_current(project_dir.name, pathlib.Path(prefix))
-            candidates.append((project_dir.name, *installed, tied))
+            # Tied only when the prefix's manifest names this project now; an
+            # install it names another over claims its port without a name.
+            named = None if prefix is None else installed_project_module.names(project_dir.name, pathlib.Path(prefix))
+            candidates.append((None if named is False else project_dir.name, *installed, named is True))
             continue
         try:
             document = projects_module.get_project(project_dir.name)
