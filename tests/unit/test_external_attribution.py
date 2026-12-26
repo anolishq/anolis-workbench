@@ -105,6 +105,46 @@ def test_an_older_install_of_the_same_prefix_is_not_tied(
     assert found is not None and found["project"] == "zzz-new"
 
 
+def test_an_install_imported_as_profile_installed_is_tied(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """When a project of the user's own holds the profile's name, the install
+    is imported as `<profile>-installed`; the manifest still names it, so it is
+    tied and named (#1044)."""
+    root = tmp_path / "opt-anolis"
+    shutil.copytree(FIXTURE, root / "projects" / PROFILE)
+    (root / "config").mkdir(parents=True)
+    (root / "config" / "runtime.yaml").write_text(f"http:\n  port: {PORT}\n", encoding="utf-8")
+    (root / "manifest.json").write_text(
+        json.dumps({"schema_version": 1, "profile": PROFILE, "version": "0.6.0", "prefix": str(root)}),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("ANOLIS_IMPORT_ROOTS", str(tmp_path))
+    projects.import_project(str(root / "projects" / PROFILE))  # the user's own, by that name
+    name = installed_project.sync(root)
+    assert name == f"{PROFILE}-installed"
+    _answering(monkeypatch, PORT)
+
+    tied = {n for n, _bind, _port, is_tied in launcher._external_candidates() if is_tied}
+    found = launcher._discover_external_runtime()
+
+    assert tied == {name}
+    assert found is not None and found["project"] == name
+
+
+def test_an_install_with_no_manifest_is_still_named_as_the_one_claimant(
+    installed: None, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no manifest nothing says another install is current, so the
+    installed project, the only one on its port, is still named (#1044)."""
+    (tmp_path / "opt-anolis" / "manifest.json").unlink()
+    _answering(monkeypatch, PORT)
+
+    found = launcher._discover_external_runtime()
+
+    assert found is not None and found["project"] == PROFILE
+
+
 def test_an_older_install_is_not_named_when_the_current_one_did_not_import(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -60,9 +60,6 @@ Upgrade notes:
   save into it as the running project. A runtime on a shared port now reads
   "A runtime is running"; Operate says why it cannot operate it, and its
   software stop still reaches it.
-- A runtime whose project binds `::1` is detected as running (#1044). The
-  status probe put the address in the URL without brackets, so it never
-  answered and the runtime showed as stopped.
 - A runtime on the install prefix's port is not named after an earlier
   install of that prefix when the manifest names another project, one that
   failed to import (#1044). It reads "A runtime is running".

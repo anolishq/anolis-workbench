@@ -92,19 +92,14 @@ def _installed_profile(prefix: pathlib.Path) -> str | None:
     return profile
 
 
-def is_current(name: str, prefix: pathlib.Path) -> bool:
-    """Whether project `name` is the one the prefix's manifest names now. An
-    earlier install into the same prefix keeps its installed_from mark (#559)."""
+def names(name: str, prefix: pathlib.Path) -> bool | None:
+    """Whether the prefix's manifest names project `name` now: True, False when
+    it names another (an earlier install into the same prefix keeps its
+    installed_from mark, #559), None when no manifest can be read."""
     profile = _installed_profile(prefix)
-    return profile is not None and name in (profile, f"{profile}-installed")
-
-
-def is_superseded(name: str, prefix: pathlib.Path) -> bool:
-    """Whether the prefix's manifest names a project other than `name`, so an
-    earlier install of `name` no longer owns the prefix's runtime. False when
-    no manifest can be read: then nothing says which install is current."""
-    profile = _installed_profile(prefix)
-    return profile is not None and name not in (profile, f"{profile}-installed")
+    if profile is None:
+        return None
+    return name in (profile, f"{profile}-installed")
 
 
 def _project_name(profile: str) -> str | None:

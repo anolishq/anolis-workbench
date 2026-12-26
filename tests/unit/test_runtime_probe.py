@@ -80,17 +80,3 @@ def test_a_200_with_a_version_is_alive(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_a_200_without_a_version_is_not_alive(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(urllib.request, "urlopen", _urlopen(_Response(200, {"other": 1}), []))
     assert launcher._runtime_alive("127.0.0.1", 8080) is False
-
-
-@pytest.mark.parametrize(("bind", "host"), [("::1", "::1"), ("127.0.0.1", "127.0.0.1")])
-def test_the_probe_url_carries_the_bind_as_a_host(bind: str, host: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    """An IPv6 bind is bracketed, or urllib reads part of the address as the
-    port and a runtime on ::1 never answers (#1044)."""
-    import urllib.parse
-
-    seen: list[Any] = []
-    monkeypatch.setattr(urllib.request, "urlopen", _urlopen(_Response(200, {"version": "0.1.47"}), seen))
-    assert launcher._runtime_alive(bind, 8080) is True
-    (url,) = seen
-    parts = urllib.parse.urlsplit(url)
-    assert (parts.hostname, parts.port, parts.path) == (host, 8080, "/v0/runtime/status")

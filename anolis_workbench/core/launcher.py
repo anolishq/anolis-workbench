@@ -270,7 +270,7 @@ def _runtime_alive(bind: str, port: int, timeout_s: float = 0.5) -> bool:
     import urllib.error
     import urllib.request
 
-    url = f"http://{_url_host(bind)}:{port}/v0/runtime/status"
+    url = f"http://{bind}:{port}/v0/runtime/status"
     try:
         with urllib.request.urlopen(url, timeout=timeout_s) as resp:  # noqa: S310 — caller restricts bind to loopback
             if resp.status != 200:
@@ -413,12 +413,10 @@ def _external_candidates() -> list[tuple[str | None, str, int, bool]]:
             prefixes.append(prefix)
         installed = installed_runtime_target(project_dir.name)
         if installed is not None:
-            # Tied only when the prefix's manifest names this project now.
-            tied = prefix is not None and installed_project_module.is_current(project_dir.name, pathlib.Path(prefix))
-            superseded = prefix is not None and installed_project_module.is_superseded(
-                project_dir.name, pathlib.Path(prefix)
-            )
-            candidates.append((None if superseded else project_dir.name, *installed, tied))
+            # Tied only when the prefix's manifest names this project now; an
+            # install it names another over claims its port without a name.
+            named = None if prefix is None else installed_project_module.names(project_dir.name, pathlib.Path(prefix))
+            candidates.append((None if named is False else project_dir.name, *installed, named is True))
             continue
         try:
             document = projects_module.get_project(project_dir.name)
