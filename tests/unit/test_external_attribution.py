@@ -105,6 +105,36 @@ def test_an_older_install_of_the_same_prefix_is_not_tied(
     assert found is not None and found["project"] == "zzz-new"
 
 
+def test_an_older_install_is_not_named_when_the_current_one_did_not_import(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The manifest names a project that failed to import, so only the older
+    install of the prefix claims its port. It is not the install there now, so
+    the runtime is reported by its address and not as the older project
+    (#1044)."""
+    root = tmp_path / "opt-anolis"
+    (root / "config").mkdir(parents=True)
+    (root / "config" / "runtime.yaml").write_text(f"http:\n  port: {PORT}\n", encoding="utf-8")
+    shutil.copytree(FIXTURE, root / "projects" / "aaa-old")
+    (root / "manifest.json").write_text(
+        json.dumps({"schema_version": 1, "profile": "aaa-old", "version": "0.6.0", "prefix": str(root)}),
+        encoding="utf-8",
+    )
+    installed_project.sync(root)
+    # The next install names zzz-new, whose project never imported.
+    (root / "manifest.json").write_text(
+        json.dumps({"schema_version": 1, "profile": "zzz-new", "version": "0.6.0", "prefix": str(root)}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(launcher, "_candidates", None)
+    _answering(monkeypatch, PORT)
+
+    found = launcher._discover_external_runtime()
+
+    assert found is not None and found["project"] is None
+    assert found["untied_runtime"] == f"http://127.0.0.1:{PORT}"
+
+
 def test_a_runtime_no_install_ties_to_a_project_is_running_without_a_name(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         launcher,

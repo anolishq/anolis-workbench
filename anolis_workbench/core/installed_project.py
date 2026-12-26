@@ -99,6 +99,14 @@ def is_current(name: str, prefix: pathlib.Path) -> bool:
     return profile is not None and name in (profile, f"{profile}-installed")
 
 
+def is_superseded(name: str, prefix: pathlib.Path) -> bool:
+    """Whether the prefix's manifest names a project other than `name`, so an
+    earlier install of `name` no longer owns the prefix's runtime. False when
+    no manifest can be read: then nothing says which install is current."""
+    profile = _installed_profile(prefix)
+    return profile is not None and name not in (profile, f"{profile}-installed")
+
+
 def _project_name(profile: str) -> str | None:
     """`profile`, or `<profile>-installed` when a project of the user's own
     holds that name; None when both are taken by projects that are not ours."""
