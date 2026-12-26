@@ -47,14 +47,16 @@
         "properties": {
           "http": {
             "type": "object",
-            "properties": {
-              "enabled": {
-                "const": true
-              }
-            },
-            "required": [
-              "enabled"
-            ]
+            "not": {
+              "properties": {
+                "enabled": {
+                  "const": false
+                }
+              },
+              "required": [
+                "enabled"
+              ]
+            }
           }
         },
         "required": [
@@ -75,20 +77,6 @@
                   "thread_pool_size": {
                     "type": "integer",
                     "minimum": 1
-                  },
-                  "cors_allowed_origins": {
-                    "oneOf": [
-                      {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      }
-                    ]
                   }
                 }
               },
@@ -132,6 +120,52 @@
                         ]
                       }
                     }
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "tls_cert_path": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "tls_cert_path"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "tls_key_path": {
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "tls_key_path"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "tls_key_path": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "tls_key_path"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "tls_cert_path": {
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "tls_cert_path"
                   ]
                 }
               }
@@ -241,6 +275,33 @@
         },
         "thread_pool_size": {
           "type": "integer"
+        },
+        "auth_enabled": {
+          "type": "boolean",
+          "description": "Require a Bearer token on incoming requests. Needs auth_token or the ANOLIS_API_TOKEN environment variable."
+        },
+        "auth_token": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Shared Bearer secret. A null value counts as unset, so the ANOLIS_API_TOKEN environment variable applies."
+        },
+        "auth_exempt_loopback": {
+          "type": "boolean",
+          "description": "With auth on, skip the token for requests from the runtime's own host."
+        },
+        "allow_insecure_bind": {
+          "type": "boolean",
+          "description": "Allow a non-loopback bind with authentication off."
+        },
+        "tls_cert_path": {
+          "type": "string",
+          "description": "PEM certificate (chain) path. Set together with tls_key_path to serve HTTPS."
+        },
+        "tls_key_path": {
+          "type": "string",
+          "description": "PEM private key path. Set together with tls_cert_path to serve HTTPS."
         }
       },
       "additionalProperties": true
@@ -357,6 +418,36 @@
         "interval_ms": {
           "type": "integer",
           "minimum": 100
+        },
+        "min_rates": {
+          "type": "array",
+          "description": "The slowest rate the project accepts for a signal. The runtime polls every signal at interval_ms and refuses to start when that is slower than a declared rate, or when the signal is not one it polls. The rate compared is the configured one, not the rate achieved while running.",
+          "items": {
+            "type": "object",
+            "required": [
+              "device_handle",
+              "signal_id",
+              "min_hz"
+            ],
+            "properties": {
+              "device_handle": {
+                "type": "string",
+                "pattern": "^[^/]+/[^/]+$",
+                "description": "Device handle, provider_id/device_id. The provider must be in providers[]."
+              },
+              "signal_id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Signal id on that device. Each signal may appear once."
+              },
+              "min_hz": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Slowest acceptable sample rate, in Hz. interval_ms is at least 100, so a value above 10 cannot be met."
+              }
+            },
+            "additionalProperties": true
+          }
         }
       },
       "additionalProperties": true
@@ -772,7 +863,8 @@
       "properties": {
         "device_handle": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^[^/]+/[^/]+$"
         },
         "function_id": {
           "type": "integer",
