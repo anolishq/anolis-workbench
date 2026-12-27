@@ -255,7 +255,9 @@ def _validate_manifest_refs(
 
         _validate_runtime_provider_args(package_root=package_root, runtime_payload=runtime_payload)
         _validate_runtime_provider_commands(runtime_payload)
-        _validate_runtime_behavior_path(package_root=package_root, runtime_payload=runtime_payload)
+        _validate_runtime_behavior_path(
+            package_root=package_root, runtime_path=runtime_path, runtime_payload=runtime_payload
+        )
 
     for provider_id, provider_cfg in providers.items():
         if not isinstance(provider_cfg, dict):
@@ -359,15 +361,25 @@ def _validate_runtime_provider_commands(runtime_payload: dict[str, Any]) -> None
             )
 
 
-def _validate_runtime_behavior_path(*, package_root: pathlib.Path, runtime_payload: dict[str, Any]) -> None:
+def _validate_runtime_behavior_path(
+    *, package_root: pathlib.Path, runtime_path: pathlib.Path, runtime_payload: dict[str, Any]
+) -> None:
     automation = runtime_payload.get("automation")
     if not isinstance(automation, dict):
         return
     behavior_rel = automation.get("behavior_tree") or automation.get("behavior_tree_path")
     if not isinstance(behavior_rel, str) or behavior_rel.strip() == "":
         return
-    resolved = _resolve_required_path(package_root=package_root, raw=behavior_rel, label="automation.behavior_tree")
-    rel = resolved.relative_to(package_root).as_posix()
+    label = "automation.behavior_tree"
+    # Relative to the runtime config, as the runtime resolves it
+    # (anolishq/anolis#804). Packages exported before this wrote it relative to
+    # the package root, which the runtime finds only through a deprecated
+    # fallback. A package is a stored record, so that form is still read
+    # (anolishq/.github#205).
+    resolved = _resolve_path(package_root=package_root, raw=behavior_rel, label=label, base=runtime_path.parent)
+    if not resolved.is_file():
+        resolved = _resolve_required_path(package_root=package_root, raw=behavior_rel, label=label)
+    rel = resolved.relative_to(package_root.resolve()).as_posix()
     if not rel.startswith("runtime/behaviors/"):
         raise PackageValidationError(f"automation.behavior_tree must resolve under runtime/behaviors/: {behavior_rel}")
 
@@ -424,10 +436,13 @@ def _resolve_informational_path(*, package_root: pathlib.Path, raw: Any, label: 
         raise PackageValidationError(f"{label}: expected file path but found non-file entry: {raw}")
 
 
-def _resolve_path(*, package_root: pathlib.Path, raw: str, label: str) -> pathlib.Path:
+def _resolve_path(
+    *, package_root: pathlib.Path, raw: str, label: str, base: pathlib.Path | None = None
+) -> pathlib.Path:
+    """Resolve `raw` against `base` (the package root by default), inside the package."""
     if pathlib.Path(raw).is_absolute() or _WINDOWS_DRIVE_RE.match(raw):
         raise PackageValidationError(f"{label}: path must be relative (no absolute paths)")
-    path = (package_root / raw).resolve()
+    path = ((base if base is not None else package_root) / raw).resolve()
     try:
         path.relative_to(package_root.resolve())
     except ValueError as exc:

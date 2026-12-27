@@ -35,6 +35,12 @@ Path rewrite contract at export:
    packaged `behaviors[]` lists them all. Two declared files with the same
    file name fail the export rather than overwrite each other.
 4. Runtime provider `--config` args -> `providers/<id>.yaml`.
+5. The exported variant's `automation.behavior_tree` ->
+   `behaviors/<file>.xml`, relative to `runtime/anolis-runtime.yaml`, as the
+   runtime resolves a relative tree path. Packages from workbench 0.33.4 and
+   earlier name it `runtime/behaviors/<file>.xml`, relative to the package
+   root. Validation still accepts that form, as such packages are stored
+   records.
 
 Provider commands are not rewritten. Each provider's `command` is carried as
 the canonical deploy token,

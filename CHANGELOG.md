@@ -50,6 +50,15 @@ Upgrade notes:
 - **A Help link in the top bar** opens the workbench documentation in the
   browser (#577).
 
+### Changed
+
+- An exported package's `runtime/anolis-runtime.yaml` names its behaviour
+  tree as `behaviors/<file>.xml`, relative to itself, as the runtime resolves
+  a relative tree path. It used to write `runtime/behaviors/<file>.xml`,
+  relative to the package root, which the runtime found only through a
+  deprecated fallback to its start directory. `anolis-validate` reads both
+  forms, so packages already exported still validate (anolishq/.github#205).
+
 ### Fixed
 
 - A runtime the workbench did not start is named after a project only when
