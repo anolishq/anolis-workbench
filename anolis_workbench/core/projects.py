@@ -528,13 +528,6 @@ def import_project(source_path: str, name: str | None = None) -> tuple[dict, lis
     # Canonicalize + allowlist-check the caller-supplied path BEFORE any
     # filesystem use; everything below works on the returned safe path.
     source = machine_profile.resolve_import_source(source_path)
-    if machine_profile.is_legacy_system_dir(source):
-        raise ImportValidationError(
-            [
-                f"Cannot import {source}: it holds a system.json project, a retired format this "
-                "workbench no longer reads. " + machine_profile.LEGACY_SYSTEM_SOURCE_ADVICE
-            ]
-        )
     profile_dir_name = source.name
     if profile_dir_name == "":  # e.g. "/" — deploy needs a real project dir name
         raise ImportValidationError([f"Cannot import {source}: not a project directory"])
@@ -644,6 +637,14 @@ def _import_verbatim(
     `profile_dir_name`, the deploy directory's name, defaults to the source
     directory's."""
     profile_dir_name = profile_dir_name or source.name
+    # Path import, browser upload and installed-project sync all come here.
+    if machine_profile.is_legacy_system_dir(source):
+        raise ImportValidationError(
+            [
+                f"Cannot import '{profile_dir_name}': it holds a system.json project, a retired "
+                "format this workbench no longer reads. " + machine_profile.LEGACY_SYSTEM_SOURCE_ADVICE
+            ]
+        )
     report = machine_profile.validate_project_dir(source, profile_dir_name)
     if not report.ok:
         raise ImportValidationError(report.errors)

@@ -70,8 +70,8 @@ Upgrade notes:
   refused: it opens read-only with one warning, and saving, copying,
   export, deploy, preflight and launch refuse it with the same advice.
   Opening it or a refused action changes nothing in it; it can still be
-  renamed or deleted. `anolis-provision --system` and import refuse a
-  `system.json` project as a source, with or without a profile beside it,
+  renamed or deleted. `anolis-provision --system` and import, by path or
+  folder upload, refuse a `system.json` project as a source, with or without a profile beside it,
   rather than reporting a missing template. To keep such a project, put it
   in the projects directory of an anolis-workbench 0.33.x workspace, open it
   there once, which converts it in place, then use it with this version.
@@ -79,7 +79,7 @@ Upgrade notes:
   names its tree with `behavior_tree_path`, and `anolis-validate` refuses a
   package that does. The anolis runtime refuses it too
   (anolishq/anolis#1102). Every earlier export that named a tree wrote it
-  as `behavior_tree`; only an empty `behavior_tree_path: ""` could be
+  as `behavior_tree`; only an empty or blank `behavior_tree_path` could be
   carried into a package, which now fails validation. Rename the key to
   `automation.behavior_tree` in the project's runtime config, then export
   again.

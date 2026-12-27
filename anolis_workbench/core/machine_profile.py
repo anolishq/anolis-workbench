@@ -50,8 +50,8 @@ LEGACY_SYSTEM_WARNING = (
 # only projects in its workspace's projects directory.
 LEGACY_SYSTEM_SOURCE_ADVICE = (
     "Copy it into the projects directory of an anolis-workbench 0.33.x workspace "
-    "(~/.anolis/systems/<name>/), open it there once, which converts it in place, then use "
-    "the converted directory."
+    "(~/.anolis/systems/<name>/ by default), open it there once, which converts it in place, "
+    "then use the converted directory."
 )
 
 

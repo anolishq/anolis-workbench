@@ -6,6 +6,7 @@ layout; this one reads nothing from it and writes nothing to it.
 
 from __future__ import annotations
 
+import base64
 import json
 import pathlib
 import shutil
@@ -135,16 +136,22 @@ def test_provisioning_refuses_a_legacy_source_with_the_advice(
     assert _snapshot(source) == before
 
 
+@pytest.mark.parametrize("route", ["path", "upload"])
 @pytest.mark.parametrize("layout", ["bare", "interrupted"])
 def test_importing_a_legacy_source_is_refused_with_the_advice(
-    systems_root: pathlib.Path, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, layout: str
+    systems_root: pathlib.Path, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, layout: str, route: str
 ) -> None:
+    """Both import routes, path and browser folder upload, share the check."""
     monkeypatch.setenv("ANOLIS_IMPORT_ROOTS", str(tmp_path))
     source = _legacy_source(tmp_path, layout)
     before = _snapshot(source)
 
     with pytest.raises(projects.ImportValidationError) as excinfo:
-        projects.import_project(str(source), "imported")
+        if route == "path":
+            projects.import_project(str(source), "imported")
+        else:
+            files = [{"path": rel, "content": base64.b64encode(content).decode()} for rel, content in _snapshot(source)]
+            projects.import_uploaded_project("old-rig", files, "imported")
 
     assert SOURCE_ADVICE in " ".join(excinfo.value.errors)
     assert not (systems_root / "imported").exists()
