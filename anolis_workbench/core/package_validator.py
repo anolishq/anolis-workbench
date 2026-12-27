@@ -377,12 +377,12 @@ def _validate_runtime_behavior_path(
     if not isinstance(behavior_rel, str) or behavior_rel.strip() == "":
         return
     label = "automation.behavior_tree"
-    # Relative to the runtime config, as the runtime resolves it
-    # (anolishq/anolis#804). Packages exported before this wrote it relative to
-    # the package root, which the runtime finds only through a deprecated
-    # fallback. A package is a stored record, so that form is still read
-    # (anolishq/.github#205). The --runtime-bin replay of such a package still
-    # relies on that fallback: plan for it when the runtime drops it.
+    # Relative to the runtime config, where the runtime looks first
+    # (anolishq/anolis#804). Packages exported by 0.33.4 and earlier wrote it
+    # relative to the package root, which the runtime finds by its second
+    # lookup, from the start directory; the --runtime-bin replay runs there.
+    # A package is a stored record, so that form is still read
+    # (anolishq/.github#205).
     resolved = _resolve_path(package_root=package_root, raw=behavior_rel, label=label, base=runtime_path.parent)
     if not resolved.is_file():
         resolved = _resolve_required_path(package_root=package_root, raw=behavior_rel, label=label)
