@@ -979,11 +979,14 @@ components:
           description: Project name (directory name)
         format:
           type: string
-          enum: [machine-profile]
+          enum: [machine-profile, system]
           description: >-
-            Project format. Every project is a canonical machine-profile
-            project; `authored` is what distinguishes workbench-authored
-            projects from imported ones.
+            Project format. A canonical project is `machine-profile`;
+            `authored` is what distinguishes workbench-authored projects from
+            imported ones. `system` marks a retired system.json project: it
+            is listed, but opening it serves a read-only project with a
+            warning to convert it with anolis-workbench 0.33.x, and saving,
+            copying, export and deploy refuse it.
         authored:
           type: boolean
           description: >-

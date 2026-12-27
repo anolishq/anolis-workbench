@@ -141,6 +141,8 @@ def materialize_project_dir(
     plus fast fail-early validation.
     """
     project_dir = project_dir.resolve()
+    if machine_profile.is_legacy_system_dir(project_dir):
+        raise DeployError(machine_profile.LEGACY_SYSTEM_WARNING)
     try:
         profile = machine_profile.load_profile(project_dir)
     except machine_profile.ProfileError as exc:

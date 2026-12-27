@@ -31,10 +31,35 @@ SIDECAR_NAME = "workbench.json"
 # this set, or the imported workspace would be missing files the profile needs.
 IMPORT_COPY = ("machine-profile.yaml", "config", "behaviors")
 
-# Workspace project formats. `system` is the legacy system.json shim retired by
-# #255; it survives only as a detection branch that triggers migration.
+# Workspace project formats. `system` marks a legacy system.json project, the
+# layout retired by #255: it is listed but refused, never read or converted.
 FORMAT_SYSTEM = "system"
 FORMAT_MACHINE_PROFILE = "machine-profile"
+
+# What every path that refuses a retired system.json project says
+# (anolishq/.github#205). The workbench no longer converts one; 0.33.x was the
+# last release that did.
+LEGACY_SYSTEM_WARNING = (
+    "This project is in the retired system.json format, which this workbench no longer "
+    "reads. Open it once with anolis-workbench 0.33.x, which converts it in place, then "
+    "open it here."
+)
+
+
+# The same, for a system.json project outside the workspace: 0.33.x converts
+# only projects in its workspace's projects directory.
+LEGACY_SYSTEM_SOURCE_ADVICE = (
+    "Copy it into the projects directory of an anolis-workbench 0.33.x workspace "
+    "(~/.anolis/systems/<name>/ by default), open it there once, which converts it in place, "
+    "then use the converted directory."
+)
+
+
+def is_legacy_system_dir(project_dir: Path) -> bool:
+    """A project directory still holding a system.json, even beside a profile
+    (what an interrupted conversion left)."""
+    return (project_dir / "system.json").is_file()
+
 
 _PROFILE_SCHEMA_CACHE: dict[str, Any] | None = None
 _PROJECTS_PATH_RE = re.compile(r"\.\./anolis-projects/projects/([^/\s\"']+)/")

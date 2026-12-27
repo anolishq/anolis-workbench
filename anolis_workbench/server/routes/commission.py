@@ -10,6 +10,7 @@ import uuid
 
 from anolis_workbench.core import exporter as exporter_module
 from anolis_workbench.core import launcher as launcher_module
+from anolis_workbench.core import machine_profile
 from anolis_workbench.core import projects as projects_module
 
 # Fixed for the life of this server process. An open Operate page compares it
@@ -29,13 +30,18 @@ def _reject_imported(handler, name: str, action: str) -> bool:
     """Imported projects are deploy-only in v1 (#226): dev-launch needs
     host-local binary paths that a canonical profile deliberately doesn't carry.
 
-    Keyed on `authored`, NOT on format: since #255 every project is
-    machine-profile format, so a format check here would reject them all.
+    Keyed on `authored`, NOT on format. A retired system.json project is
+    refused first, with how to convert it (anolishq/.github#205).
     """
     try:
         authored = projects_module.is_authored(name)
+        legacy = machine_profile.is_legacy_system_dir(projects_module.project_dir(name))
     except FileNotFoundError:
         handler._json(404, {"error": f"Project '{name}' not found"})
+        return True
+    if legacy:
+        # Refused before the imported check, whose advice (Deploy) fails too.
+        handler._json(409, {"error": projects_module.LEGACY_SYSTEM_WARNING, "code": "legacy_project"})
         return True
     if not authored:
         handler._json(

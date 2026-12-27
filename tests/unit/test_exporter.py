@@ -292,6 +292,19 @@ def test_missing_behavior_tree_file_raises_export_error(project_dir: pathlib.Pat
         exporter.build_package(project_dir=project_dir, out_path=tmp_path / "out.anpkg")
 
 
+def test_export_refuses_the_retired_behavior_tree_path_key(project_dir: pathlib.Path, tmp_path: pathlib.Path) -> None:
+    """The runtime refuses automation.behavior_tree_path (anolishq/anolis#1102)."""
+    _patch_variant(
+        project_dir,
+        canonical.MANUAL_VARIANT,
+        automation={"enabled": True, "behavior_tree_path": "behaviors/local.xml"},
+    )
+    out = tmp_path / "out.anpkg"
+    with pytest.raises(exporter.ExportError, match=r"use automation\.behavior_tree$"):
+        exporter.build_package(project_dir=project_dir, out_path=out)
+    assert not out.exists()
+
+
 def test_secret_leak_raises_export_error() -> None:
     with pytest.raises(exporter.ExportError, match="Secret-like token value leaked"):
         exporter._assert_no_secret_leak(

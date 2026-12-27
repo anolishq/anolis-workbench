@@ -45,6 +45,8 @@ def build_package(project_dir: pathlib.Path, out_path: pathlib.Path) -> None:
     """
     out_path = out_path.resolve()  # canonicalize before any path operations
     project_root = project_dir.resolve()
+    if machine_profile.is_legacy_system_dir(project_root):
+        raise ExportError(machine_profile.LEGACY_SYSTEM_WARNING)
     if not (project_root / machine_profile.PROFILE_FILENAME).is_file():
         raise ExportError(f"Project file not found: {project_root / machine_profile.PROFILE_FILENAME}")
 
@@ -210,7 +212,11 @@ def _rewrite_and_collect_behaviors(
     if not isinstance(automation, dict):
         return behavior_files
 
-    behavior_ref = automation.get("behavior_tree") or automation.get("behavior_tree_path")
+    if "behavior_tree_path" in automation:
+        # The runtime refuses the old key (anolishq/anolis#1102), so a package
+        # carrying it would not start.
+        raise ExportError("automation.behavior_tree_path is no longer accepted; use automation.behavior_tree")
+    behavior_ref = automation.get("behavior_tree")
     if not isinstance(behavior_ref, str) or behavior_ref.strip() == "":
         return behavior_files
 
@@ -219,7 +225,6 @@ def _rewrite_and_collect_behaviors(
     # Relative to runtime/anolis-runtime.yaml, as the runtime resolves it
     # (anolishq/anolis#804); `rel` is the file's place in the package.
     automation["behavior_tree"] = f"behaviors/{source.name}"
-    automation.pop("behavior_tree_path", None)
     behavior_files[rel] = source
     return behavior_files
 

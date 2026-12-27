@@ -62,6 +62,27 @@ Upgrade notes:
   A package exported by this version fails `anolis-validate` from workbench
   0.33.4 and earlier (`referenced file not found: behaviors/<file>.xml`), so
   validate it with this version or later.
+- **Breaking:** the workbench no longer converts a `system.json` project
+  to the canonical project directory, and no longer migrates a v1
+  `system.json` document (anolishq/.github#205). Both conversions first
+  shipped in v0.14.0. A project directory still holding a `system.json`,
+  with or without a `machine-profile.yaml` beside it, is listed but
+  refused: it opens read-only with one warning, and saving, copying,
+  export, deploy, preflight and launch refuse it with the same advice.
+  Opening it or a refused action changes nothing in it; it can still be
+  renamed or deleted. `anolis-provision --system` and import, by path or
+  folder upload, refuse a `system.json` project as a source, with or without a profile beside it,
+  rather than reporting a missing template. To keep such a project, put it
+  in the projects directory of an anolis-workbench 0.33.x workspace, open it
+  there once, which converts it in place, then use it with this version.
+- **Breaking:** export refuses a runtime variant whose `automation` block
+  names its tree with `behavior_tree_path`, and `anolis-validate` refuses a
+  package that does. The anolis runtime refuses it too
+  (anolishq/anolis#1102). Every earlier export that named a tree wrote it
+  as `behavior_tree`; only an empty or blank `behavior_tree_path` could be
+  carried into a package, which now fails validation. Rename the key to
+  `automation.behavior_tree` in the project's runtime config, then export
+  again.
 
 ### Fixed
 
@@ -291,9 +312,6 @@ Upgrade notes:
 - **Preflight shows a config the runtime refused.** The runtime's
   unknown-key warning read as "this binary has no `--check-config`", so the
   refusal showed as "Not yet available".
-
-- **A legacy project whose restart policy lacks a key names it.** It raised
-  a bare `KeyError`, and the project opened empty.
 
 - **The composer-control and runtime OpenAPI files declare the 403 and 409
   the handlers send**, and the contract check compares status codes with

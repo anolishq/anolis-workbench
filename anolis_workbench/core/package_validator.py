@@ -367,7 +367,13 @@ def _validate_runtime_behavior_path(
     automation = runtime_payload.get("automation")
     if not isinstance(automation, dict):
         return
-    behavior_rel = automation.get("behavior_tree") or automation.get("behavior_tree_path")
+    if "behavior_tree_path" in automation:
+        # The runtime refuses the old key (anolishq/anolis#1102), and no
+        # export ever wrote it.
+        raise PackageValidationError(
+            "automation.behavior_tree_path is no longer accepted; use automation.behavior_tree"
+        )
+    behavior_rel = automation.get("behavior_tree")
     if not isinstance(behavior_rel, str) or behavior_rel.strip() == "":
         return
     label = "automation.behavior_tree"
