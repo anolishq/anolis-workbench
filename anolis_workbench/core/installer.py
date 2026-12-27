@@ -83,6 +83,13 @@ def provision_project(
     if systems_root is None:
         systems_root = paths_module.SYSTEMS_ROOT
 
+    source = system_path if system_path is not None else paths_module.TEMPLATES_ROOT / template_name
+    if source.is_file():  # a file handed to the CLI: its directory is the source
+        source = source.parent
+    # Refused before anything is replaced: --force would otherwise delete the
+    # existing project and only then find the source unusable.
+    _refuse_legacy_source(source)
+
     project_dir = systems_root / project_name
     if project_dir.exists():
         if not force:
@@ -91,9 +98,6 @@ def provision_project(
             return _reprovision(template_name, project_name, install_prefix, system_path, systems_root, report)
         paths_module.rmtree_within(project_dir, systems_root)
 
-    source = system_path if system_path is not None else paths_module.TEMPLATES_ROOT / template_name
-    if source.is_file():  # a legacy system.json handed to the CLI
-        source = source.parent
     if not (source / machine_profile.PROFILE_FILENAME).is_file():
         available = (
             ", ".join(sorted(d.name for d in paths_module.TEMPLATES_ROOT.iterdir() if d.is_dir()))
@@ -133,6 +137,22 @@ def provision_project(
 
     _write_record(project_dir)
     return project_dir
+
+
+def _refuse_legacy_source(source: Path) -> None:
+    """Refuse a retired system.json project as a provisioning source.
+
+    The conversion to the canonical layout was removed (anolishq/.github#205);
+    without this the operator would only be told the template was not found.
+    Raised as the FileNotFoundError that message was, so every caller that
+    reported it reports this.
+    """
+    if (source / "system.json").is_file() and not (source / machine_profile.PROFILE_FILENAME).is_file():
+        raise FileNotFoundError(
+            f"{source} holds a system.json project, a retired format this workbench no longer reads. "
+            "Open it once with anolis-workbench 0.33.x, which converts it in place, then provision "
+            "from the converted project directory."
+        )
 
 
 def _reprovision(

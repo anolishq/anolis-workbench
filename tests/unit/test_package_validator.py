@@ -313,6 +313,20 @@ def test_a_stored_package_naming_its_tree_from_the_package_root_still_validates(
     package_validator.validate_package(extract)
 
 
+def test_the_retired_behavior_tree_path_key_is_not_read(make_project, tmp_path: pathlib.Path) -> None:
+    """Only automation.behavior_tree names a tree. The vendored runtime-config
+    schema still accepts behavior_tree_path, so such a package passes, and the
+    file it names is not looked for."""
+    extract = _export_with_tree(make_project, tmp_path)
+    runtime_path = extract / "runtime" / "anolis-runtime.yaml"
+    runtime = yaml.safe_load(runtime_path.read_text(encoding="utf-8"))
+    del runtime["automation"]["behavior_tree"]
+    runtime["automation"]["behavior_tree_path"] = "behaviors/ghost.xml"
+    runtime_path.write_text(yaml.safe_dump(runtime, sort_keys=False), encoding="utf-8")
+    _recompute_checksums(extract)
+    package_validator.validate_package(extract)
+
+
 @pytest.mark.parametrize(
     ("value", "message"),
     [

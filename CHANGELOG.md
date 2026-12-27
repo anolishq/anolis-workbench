@@ -62,6 +62,23 @@ Upgrade notes:
   A package exported by this version fails `anolis-validate` from workbench
   0.33.4 and earlier (`referenced file not found: behaviors/<file>.xml`), so
   validate it with this version or later.
+- **Breaking:** the workbench no longer converts a `system.json` project
+  to the canonical project directory, and no longer migrates a v1
+  `system.json` document (anolishq/.github#205). Both conversions first
+  shipped in v0.14.0. A project directory still holding a `system.json` is
+  listed but refused: it opens empty with one warning, saving or copying it
+  is refused, and no file in it is changed; it can still be renamed or
+  deleted. `anolis-provision --system` refuses a `system.json`
+  file, or a directory holding one and no `machine-profile.yaml`, rather
+  than reporting a missing template. To keep such a project, open it once
+  with anolis-workbench 0.33.x, which converts it in place, then open it
+  with this version.
+- **Breaking:** export refuses a runtime variant whose `automation` block
+  names its tree with `behavior_tree_path`, and `anolis-validate` no longer
+  reads that key. The anolis runtime refuses it too (anolishq/anolis#1102).
+  Every earlier export wrote `behavior_tree`, so packages already exported
+  are not affected. Rename the key to `automation.behavior_tree` in the
+  project's runtime config, then export again.
 
 ### Fixed
 
@@ -291,9 +308,6 @@ Upgrade notes:
 - **Preflight shows a config the runtime refused.** The runtime's
   unknown-key warning read as "this binary has no `--check-config`", so the
   refusal showed as "Not yet available".
-
-- **A legacy project whose restart policy lacks a key names it.** It raised
-  a bare `KeyError`, and the project opened empty.
 
 - **The composer-control and runtime OpenAPI files declare the 403 and 409
   the handlers send**, and the contract check compares status codes with

@@ -31,8 +31,8 @@ SIDECAR_NAME = "workbench.json"
 # this set, or the imported workspace would be missing files the profile needs.
 IMPORT_COPY = ("machine-profile.yaml", "config", "behaviors")
 
-# Workspace project formats. `system` is the legacy system.json shim retired by
-# #255; it survives only as a detection branch that triggers migration.
+# Workspace project formats. `system` marks a legacy system.json project, the
+# layout retired by #255: it is listed but refused, never read or converted.
 FORMAT_SYSTEM = "system"
 FORMAT_MACHINE_PROFILE = "machine-profile"
 

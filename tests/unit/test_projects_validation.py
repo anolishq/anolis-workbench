@@ -349,36 +349,45 @@ def test_concurrent_saves_cannot_declare_a_variant_they_did_not_write(
         assert (pdir / rel).is_file(), f"profile declares {variant} but {rel} is missing"
 
 
-def test_migration_warnings_survive_the_first_save(_systems_root: pathlib.Path) -> None:
-    """They record what the migration could NOT carry — a dropped provider, an
-    automation variant left behind. Erasing them on the first save means the
-    only notice of real data loss disappears before the user reads it."""
-    import json
+def test_duplicate_project_leaves_no_half_copy_when_it_fails(_systems_root: pathlib.Path) -> None:
+    """Duplicating re-keys the copy's machine_id and every path token; if that
+    fails the partial copy must be removed, not left behind as a project that
+    would deploy into the ORIGINAL's directory."""
+    projects.save_project("source", _load_template("sim-quickstart"))
+    source_dir = _systems_root / "source"
+    (source_dir / machine_profile.PROFILE_FILENAME).write_text("{ not: valid: yaml", encoding="utf-8")
 
-    legacy = json.loads(
-        (pathlib.Path(__file__).parent.parent / "fixtures" / "v2-templates" / "bioreactor-manual.json").read_text(
-            encoding="utf-8"
-        )
-    )
-    del legacy["topology"]["providers"]["ezo0"]["kind"]
-    pdir = _systems_root / "legacy"
-    pdir.mkdir(parents=True)
-    (pdir / "system.json").write_text(json.dumps(legacy), encoding="utf-8")
+    with pytest.raises((machine_profile.ProfileError, ValueError)):
+        projects.duplicate_project("source", "copy1")
 
-    document = projects.get_project("legacy")
-    assert any("has no kind" in w for w in document["warnings"])
-
-    document["profile"]["components"] = {
-        "runtime": {"repo": "anolishq/anolis", "version": "0.1.39"},
-        "providers": {"bread": {"repo": "anolishq/anolis-provider-bread", "version": "0.3.8"}},
-    }
-    projects.save_project("legacy", document)
-
-    assert any("has no kind" in w for w in projects.get_project("legacy")["warnings"])
+    assert not (_systems_root / "copy1").exists()
+    assert (source_dir / machine_profile.PROFILE_FILENAME).exists()  # source untouched
 
 
 UNRUN_SIM1 = "Provider 'sim1' is declared in the machine-profile but run by no runtime variant."
 MIGRATION_NOTE = "Provider 'legacy0' has no kind; it was dropped from the migrated project."
+
+
+def test_migration_warnings_survive_the_first_save(_systems_root: pathlib.Path) -> None:
+    """A past system.json migration recorded in the sidecar what it could NOT
+    carry — a dropped provider, an automation variant left behind. Erasing
+    that on the first save means the only notice of real data loss disappears
+    before the user reads it."""
+    import json
+
+    projects.save_project("carried", _load_template("sim-quickstart"))
+    path = _systems_root / "carried" / machine_profile.SIDECAR_NAME
+    sidecar = json.loads(path.read_text(encoding="utf-8"))
+    sidecar["warnings"] = [MIGRATION_NOTE]
+    path.write_text(json.dumps(sidecar), encoding="utf-8")
+
+    document = projects.get_project("carried")
+    assert MIGRATION_NOTE in document["warnings"]
+
+    projects.save_project("carried", document)
+
+    assert MIGRATION_NOTE in projects.get_project("carried")["warnings"]
+    assert _sidecar_warnings(_systems_root / "carried") == [MIGRATION_NOTE]
 
 
 def _sidecar_warnings(pdir: pathlib.Path) -> list[str]:
@@ -424,47 +433,6 @@ def test_a_stale_project_warning_in_an_existing_sidecar_is_not_served(_systems_r
 
     assert _sidecar_warnings(_systems_root / "stale") == [MIGRATION_NOTE]
     assert MIGRATION_NOTE in projects.get_project("stale")["warnings"]
-
-
-def _legacy_with_telemetry(systems_root: pathlib.Path, name: str) -> None:
-    """The shipped v2 template with telemetry on: its influxdb block carries
-    `token: dev-token`, which the migration used to copy."""
-    import json
-
-    legacy = json.loads((FIXTURES_ROOT / "v2-templates" / "bioreactor-manual.json").read_text(encoding="utf-8"))
-    legacy["topology"]["runtime"]["telemetry"]["enabled"] = True
-    assert legacy["topology"]["runtime"]["telemetry"]["influxdb"]["token"]
-    pdir = systems_root / name
-    pdir.mkdir(parents=True)
-    (pdir / "system.json").write_text(json.dumps(legacy), encoding="utf-8")
-
-
-def _pin_bioreactor(document: dict) -> None:
-    document["profile"]["components"] = {
-        "runtime": {"repo": "anolishq/anolis", "version": "0.1.39"},
-        "providers": {
-            "bread": {"repo": "anolishq/anolis-provider-bread", "version": "0.3.8"},
-            "ezo": {"repo": "anolishq/anolis-provider-ezo", "version": "0.3.0"},
-        },
-    }
-
-
-def test_migration_drops_a_legacy_influx_token(_systems_root: pathlib.Path) -> None:
-    _legacy_with_telemetry(_systems_root, "legacy-telemetry")
-
-    document = projects.get_project("legacy-telemetry")  # migrates in place
-    # What the migration WROTE, not the served document, which load also strips.
-    pdir = _systems_root / "legacy-telemetry"
-    rel = yaml.safe_load((pdir / machine_profile.PROFILE_FILENAME).read_text(encoding="utf-8"))["runtime_profiles"][
-        canonical.MANUAL_VARIANT
-    ]
-    influxdb = yaml.safe_load((pdir / rel).read_text(encoding="utf-8"))["telemetry"]["influxdb"]
-    assert influxdb["bucket"] == "anolis"
-    assert "token" not in influxdb
-    assert not any("INFLUXDB_TOKEN" in w for w in document["warnings"])
-
-    _pin_bioreactor(document)
-    projects.save_project("legacy-telemetry", document)
 
 
 def test_an_already_migrated_token_is_stripped_on_load_and_save_persists_it(_systems_root: pathlib.Path) -> None:

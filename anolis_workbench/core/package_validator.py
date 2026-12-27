@@ -367,7 +367,7 @@ def _validate_runtime_behavior_path(
     automation = runtime_payload.get("automation")
     if not isinstance(automation, dict):
         return
-    behavior_rel = automation.get("behavior_tree") or automation.get("behavior_tree_path")
+    behavior_rel = automation.get("behavior_tree")
     if not isinstance(behavior_rel, str) or behavior_rel.strip() == "":
         return
     label = "automation.behavior_tree"

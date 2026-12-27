@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 
 import jsonschema
 
-from anolis_workbench.core import canonical, canonical_validator, machine_profile, migrations, provider_schemas
+from anolis_workbench.core import canonical, canonical_validator, machine_profile, provider_schemas
 from anolis_workbench.core import paths as paths_module
 
 SYSTEMS_ROOT = paths_module.SYSTEMS_ROOT
@@ -270,60 +270,30 @@ def is_authored(name: str) -> bool:
     return canonical.is_authored(_read_sidecar(pdir))
 
 
-# Why a legacy project could not be migrated, by project dir, so the degraded
-# project it opens as can say so (#841).
-_MIGRATION_FAILURES: dict[pathlib.Path, str] = {}
+# What opening a retired system.json project says (anolishq/.github#205). The
+# workbench no longer converts one; 0.33.x was the last release that did.
+LEGACY_SYSTEM_WARNING = (
+    "This project is in the retired system.json format, which this workbench no longer "
+    "reads. Open it once with anolis-workbench 0.33.x, which converts it in place, then "
+    "open it here."
+)
 
 
-def _dir_format(pdir: pathlib.Path, *, migrate: bool = True) -> str | None:
+def _dir_format(pdir: pathlib.Path) -> str | None:
     """Project format for a workspace dir, or None if it isn't a project.
 
-    A legacy system.json project is migrated in place on first sight (#255), so
-    no caller downstream — CRUD, deploy, launcher, exporter — ever has to know
-    the retired layout existed.
+    Read only. A dir holding a system.json is a retired legacy project and
+    reports FORMAT_SYSTEM even beside a machine-profile.yaml (what an
+    interrupted conversion left); nothing reads or rewrites it.
     """
     if (pdir / "system.json").is_file():
-        if not migrate:
-            return FORMAT_SYSTEM
-        try:
-            migrations.migrate_project_dir(pdir, project_name=pdir.name)
-        except Exception as exc:  # noqa: BLE001 - one bad project must not break the workspace
-            # A read-only workspace, a truncated system.json, or a legacy
-            # document too degenerate to migrate. Report the project honestly
-            # and keep going: this runs from list_projects, so raising here
-            # would make EVERY other project unreachable in the UI.
-            print(f"[projects] Could not migrate '{pdir.name}' to the canonical layout: {exc}")
-            _MIGRATION_FAILURES[pdir] = str(exc)
-            return FORMAT_SYSTEM
-        _MIGRATION_FAILURES.pop(pdir, None)
+        return FORMAT_SYSTEM
     sidecar = _read_sidecar(pdir)
     if sidecar and sidecar.get("format") == FORMAT_MACHINE_PROFILE:
         return FORMAT_MACHINE_PROFILE
     if (pdir / machine_profile.PROFILE_FILENAME).is_file():
         return FORMAT_MACHINE_PROFILE
     return None
-
-
-def migrate_workspace() -> list[str]:
-    """Migrate every legacy project in the workspace (called at server start).
-
-    Eager migration keeps a stale layout from reaching a CLI or deploy path
-    that never opens the project in the UI first.
-    """
-    migrated: list[str] = []
-    if not SYSTEMS_ROOT.exists():
-        return migrated
-    for d in sorted(SYSTEMS_ROOT.iterdir()):
-        if not d.is_dir() or not (d / "system.json").is_file():
-            continue
-        try:
-            did, _ = migrations.migrate_project_dir(d, project_name=d.name)
-        except (OSError, ValueError) as exc:
-            print(f"[projects] Could not migrate '{d.name}' to the canonical layout: {exc}")
-            continue
-        if did:
-            migrated.append(d.name)
-    return migrated
 
 
 def project_format(name: str) -> str:
@@ -345,9 +315,9 @@ def list_projects() -> list:
             continue
         sidecar = _read_sidecar(d) or {}
         meta = sidecar.get("meta") if isinstance(sidecar.get("meta"), dict) else {}
-        # A project still reporting FORMAT_SYSTEM could not be migrated (a
-        # read-only workspace, or a legacy document too degenerate). List it
-        # anyway — hiding it would make a real project look deleted.
+        # A FORMAT_SYSTEM project is a retired system.json one this workbench
+        # refuses to read. List it anyway — hiding it would make a real
+        # project look deleted.
         result.append(
             {
                 "name": d.name,
@@ -363,8 +333,7 @@ def projects_pinning(kind: str, version: str) -> tuple[list[str], list[str]]:
     """Projects whose profile pins `kind` at `version` and that use that kind,
     and projects that can't be read to tell (#786).
 
-    Read only: unlike list_projects, it never migrates a legacy system.json
-    project, which therefore counts as can't-tell.
+    A retired system.json project is never read, so it counts as can't-tell.
     """
     pinning: list[str] = []
     unreadable: list[str] = []
@@ -373,7 +342,7 @@ def projects_pinning(kind: str, version: str) -> tuple[list[str], list[str]]:
     for pdir in sorted(SYSTEMS_ROOT.iterdir()):
         if not pdir.is_dir():
             continue
-        fmt = _dir_format(pdir, migrate=False)
+        fmt = _dir_format(pdir)
         if fmt is None:
             continue
         name = pdir.name
@@ -545,13 +514,11 @@ def get_project(name: str) -> dict:
         )
         return document
     if fmt == FORMAT_SYSTEM:
-        # Listed (hiding it would look like deletion) but not migratable, so
-        # serve the degraded shape rather than 404ing a project the UI shows,
-        # and say why it could not be migrated.
+        # Listed (hiding it would look like deletion) but refused, so serve
+        # the degraded shape rather than 404ing a project the UI shows, and
+        # say how to convert it.
         degraded = _degraded_project(name)
-        reason = _MIGRATION_FAILURES.get(project_dir(name))
-        if reason:
-            degraded["warnings"] = [f"Could not migrate system.json to the canonical layout: {reason}"]
+        degraded["warnings"] = [LEGACY_SYSTEM_WARNING]
         return degraded
     raise FileNotFoundError(f"Project '{name}' not found")
 
@@ -748,6 +715,10 @@ def sync_installed_project(source: pathlib.Path, name: str, prefix: pathlib.Path
 def save_project(name: str, document: dict) -> None:
     """Persist an authored canonical project document."""
     pdir = project_dir(name)
+    if _dir_format(pdir) == FORMAT_SYSTEM:
+        # Writing the canonical files beside system.json would leave a project
+        # that still reads as legacy, so refuse with the way out.
+        raise ReadOnlyProjectError(LEGACY_SYSTEM_WARNING)
     sidecar = _sidecar_or_default(pdir)
     if pdir.exists() and not canonical.is_authored(sidecar):
         raise ReadOnlyProjectError(
@@ -782,9 +753,9 @@ def save_project(name: str, document: dict) -> None:
     meta.setdefault("name", name)
     meta["profile_dir_name"] = document.get("profile", {}).get("machine_id") or meta.get("profile_dir_name")
     sidecar["meta"] = meta
-    # Keep warnings the migrator recorded (a dropped provider, an automation
-    # variant that could not be carried) — they describe data the user LOST and
-    # must not be erased by the first save. Warnings derived from the document
+    # Keep warnings a past system.json migration recorded (a dropped provider,
+    # an automation variant that could not be carried) — they describe data the
+    # user LOST and must not be erased by the first save. Warnings derived from the document
     # are computed on read and never stored (#290); drop any an older save left.
     previous = sidecar.get("warnings")
     carried = [w for w in previous if isinstance(w, str)] if isinstance(previous, list) else []
@@ -956,6 +927,8 @@ def duplicate_project(source_name: str, new_name: str, *, editable: bool = False
     src = project_dir(source_name)
     if not src.exists():
         raise FileNotFoundError(f"Project '{source_name}' not found")
+    if _dir_format(src) == FORMAT_SYSTEM:
+        raise ReadOnlyProjectError(LEGACY_SYSTEM_WARNING)
     if project_dir(new_name).exists():
         raise ValueError(f"Project '{new_name}' already exists")
     # An authored copy is re-keyed below, so it must not land on a name already
