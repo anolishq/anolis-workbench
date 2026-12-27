@@ -375,7 +375,8 @@ def _validate_runtime_behavior_path(
     # (anolishq/anolis#804). Packages exported before this wrote it relative to
     # the package root, which the runtime finds only through a deprecated
     # fallback. A package is a stored record, so that form is still read
-    # (anolishq/.github#205).
+    # (anolishq/.github#205). The --runtime-bin replay of such a package still
+    # relies on that fallback: plan for it when the runtime drops it.
     resolved = _resolve_path(package_root=package_root, raw=behavior_rel, label=label, base=runtime_path.parent)
     if not resolved.is_file():
         resolved = _resolve_required_path(package_root=package_root, raw=behavior_rel, label=label)

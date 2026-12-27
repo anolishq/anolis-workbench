@@ -58,6 +58,9 @@ Upgrade notes:
   relative to the package root, which the runtime found only through a
   deprecated fallback to its start directory. `anolis-validate` reads both
   forms, so packages already exported still validate (anolishq/.github#205).
+  A package exported by this version fails `anolis-validate` from workbench
+  0.33.4 and earlier (`referenced file not found: behaviors/<file>.xml`), so
+  validate it with this version or later.
 
 ### Fixed
 
