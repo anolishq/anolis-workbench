@@ -264,3 +264,67 @@ def test_a_provider_command_that_is_not_a_deploy_token_fails_validation(tmp_path
 
     with pytest.raises(package_validator.PackageValidationError, match="not a canonical deploy token"):
         package_validator.validate_package(extract)
+
+
+# ---------------------------------------------------------------------------
+# The behaviour tree is named relative to the runtime config (anolishq/.github#205)
+# ---------------------------------------------------------------------------
+
+
+def _export_with_tree(make_project, tmp_path: pathlib.Path) -> pathlib.Path:
+    """An exported package whose manual variant runs behaviors/local.xml, extracted."""
+    project_dir = make_project(tmp_path, "with-tree")
+    (project_dir / "behaviors").mkdir(exist_ok=True)
+    (project_dir / "behaviors" / "local.xml").write_bytes(b"<root/>")
+    variant = project_dir / canonical.variant_relpath(canonical.MANUAL_VARIANT)
+    doc = yaml.safe_load(variant.read_text(encoding="utf-8"))
+    doc["automation"] = {"enabled": True, "behavior_tree": "behaviors/local.xml"}
+    variant.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    package = tmp_path / "with-tree.anpkg"
+    exporter.build_package(project_dir=project_dir, out_path=package)
+    extract = tmp_path / "extract-tree"
+    with zipfile.ZipFile(package) as archive:
+        archive.extractall(extract)
+    return extract
+
+
+def _set_tree(extract: pathlib.Path, value: str) -> None:
+    runtime_path = extract / "runtime" / "anolis-runtime.yaml"
+    runtime = yaml.safe_load(runtime_path.read_text(encoding="utf-8"))
+    runtime["automation"]["behavior_tree"] = value
+    runtime_path.write_text(yaml.safe_dump(runtime, sort_keys=False), encoding="utf-8")
+    _recompute_checksums(extract)
+
+
+def test_a_tree_named_relative_to_the_runtime_config_validates(make_project, tmp_path: pathlib.Path) -> None:
+    extract = _export_with_tree(make_project, tmp_path)
+    runtime = yaml.safe_load((extract / "runtime" / "anolis-runtime.yaml").read_text(encoding="utf-8"))
+    assert runtime["automation"]["behavior_tree"] == "behaviors/local.xml"
+    assert (extract / "runtime" / runtime["automation"]["behavior_tree"]).is_file()
+    package_validator.validate_package(extract)
+
+
+def test_a_stored_package_naming_its_tree_from_the_package_root_still_validates(
+    make_project, tmp_path: pathlib.Path
+) -> None:
+    """Workbench 0.33.4 and earlier wrote runtime/behaviors/<file>.xml."""
+    extract = _export_with_tree(make_project, tmp_path)
+    _set_tree(extract, "runtime/behaviors/local.xml")
+    package_validator.validate_package(extract)
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("../machine-profile.yaml", "must resolve under runtime/behaviors/"),
+        ("behaviors/ghost.xml", "referenced file not found"),
+        ("../../outside.xml", "path escapes package root"),
+    ],
+)
+def test_a_tree_outside_runtime_behaviors_fails_validation(
+    make_project, tmp_path: pathlib.Path, value: str, message: str
+) -> None:
+    extract = _export_with_tree(make_project, tmp_path)
+    _set_tree(extract, value)
+    with pytest.raises(package_validator.PackageValidationError, match=message):
+        package_validator.validate_package(extract)

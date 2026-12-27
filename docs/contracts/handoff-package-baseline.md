@@ -33,7 +33,10 @@ validation remain explicit and test-backed.
    - stable zip metadata
    - deterministic `meta/provenance.json.exported_at` derivation
 3. Runtime provider config args are package-relative (`providers/<id>.yaml`).
-4. Behavior references are package-relative under `runtime/behaviors/`.
+4. Behavior files sit under `runtime/behaviors/`. The runtime config names
+   its tree relative to itself (`behaviors/<file>.xml`); validation also
+   accepts the package-root form (`runtime/behaviors/<file>.xml`) of older
+   packages.
 5. Telemetry tokens are redacted from packaged runtime config content.
 6. Validation enforces:
    - structure + checksums

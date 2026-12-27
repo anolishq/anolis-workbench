@@ -160,7 +160,7 @@ def test_export_carries_a_behavior_tree_the_exported_variant_references(
     with zipfile.ZipFile(out) as archive:
         assert "runtime/behaviors/local.xml" in archive.namelist()
         runtime_payload = yaml.safe_load(archive.read("runtime/anolis-runtime.yaml"))
-        assert runtime_payload["automation"]["behavior_tree"] == "runtime/behaviors/local.xml"
+        assert runtime_payload["automation"]["behavior_tree"] == "behaviors/local.xml"
         profile = yaml.safe_load(archive.read("machine-profile.yaml"))
         assert profile["behaviors"] == ["runtime/behaviors/local.xml"]
 
@@ -192,7 +192,7 @@ def test_every_declared_behavior_is_carried_not_only_the_referenced_one(
         profile = yaml.safe_load(archive.read("machine-profile.yaml"))
         runtime_payload = yaml.safe_load(archive.read("runtime/anolis-runtime.yaml"))
     assert profile["behaviors"] == ["runtime/behaviors/local.xml", "runtime/behaviors/second.xml"]
-    assert runtime_payload["automation"]["behavior_tree"] == "runtime/behaviors/local.xml"
+    assert runtime_payload["automation"]["behavior_tree"] == "behaviors/local.xml"
 
 
 def test_the_imported_profile_fixture_exports_its_declared_behavior(tmp_path: pathlib.Path) -> None:

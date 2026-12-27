@@ -216,7 +216,9 @@ def _rewrite_and_collect_behaviors(
 
     source = _resolve_behavior_path(behavior_ref.strip(), project_dir)
     rel = f"runtime/behaviors/{source.name}"
-    automation["behavior_tree"] = rel
+    # Relative to runtime/anolis-runtime.yaml, as the runtime resolves it
+    # (anolishq/anolis#804); `rel` is the file's place in the package.
+    automation["behavior_tree"] = f"behaviors/{source.name}"
     automation.pop("behavior_tree_path", None)
     behavior_files[rel] = source
     return behavior_files
