@@ -15,8 +15,8 @@ export interface ApiErrorResponse extends UnknownRecord {
 
 export interface ProjectSummary extends UnknownRecord {
   name: string;
-  /** Every project is a canonical machine-profile project since #255. */
-  format?: "machine-profile";
+  /** "system" marks a retired system.json project, listed but refused. */
+  format?: "machine-profile" | "system";
   /** False for imported projects, which are carried verbatim and read-only. */
   authored?: boolean;
   meta: UnknownRecord;

@@ -36,6 +36,22 @@ IMPORT_COPY = ("machine-profile.yaml", "config", "behaviors")
 FORMAT_SYSTEM = "system"
 FORMAT_MACHINE_PROFILE = "machine-profile"
 
+# What every path that refuses a retired system.json project says
+# (anolishq/.github#205). The workbench no longer converts one; 0.33.x was the
+# last release that did.
+LEGACY_SYSTEM_WARNING = (
+    "This project is in the retired system.json format, which this workbench no longer "
+    "reads. Open it once with anolis-workbench 0.33.x, which converts it in place, then "
+    "open it here."
+)
+
+
+def is_legacy_system_dir(project_dir: Path) -> bool:
+    """A project directory still holding a system.json, even beside a profile
+    (what an interrupted conversion left)."""
+    return (project_dir / "system.json").is_file()
+
+
 _PROFILE_SCHEMA_CACHE: dict[str, Any] | None = None
 _PROJECTS_PATH_RE = re.compile(r"\.\./anolis-projects/projects/([^/\s\"']+)/")
 

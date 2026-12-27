@@ -11,7 +11,8 @@ import pathlib
 
 import pytest
 
-from anolis_workbench.core import installer, machine_profile, projects
+from anolis_workbench.core import deploy, exporter, installer, machine_profile, projects
+from anolis_workbench.server.routes import commission
 
 ADVICE = "Open it once with anolis-workbench 0.33.x, which converts it in place"
 SYSTEM_JSON = json.dumps({"schema_version": 2, "meta": {"name": "legacy"}}).encode("utf-8")
@@ -127,3 +128,47 @@ def test_a_refused_legacy_source_does_not_replace_an_existing_project_under_forc
         installer.provision_project("sim-quickstart", "rig", tmp_path / "prefix", force=True, system_path=source)
 
     assert _snapshot(existing) == before
+
+
+def _authored_legacy(systems_root: pathlib.Path, layout: str) -> pathlib.Path:
+    """`alone`: only a system.json. `interrupted`: a full canonical project with
+    an authored sidecar beside its system.json, what a conversion interrupted
+    before its last step left."""
+    if layout == "alone":
+        return _legacy(systems_root, beside_profile=False)
+    projects.create_project_from_template("legacy", "sim-quickstart")
+    pdir = systems_root / "legacy"
+    assert projects.is_authored("legacy")
+    (pdir / "system.json").write_bytes(SYSTEM_JSON)
+    return pdir
+
+
+class _Handler:
+    def __init__(self) -> None:
+        self.sent: list[tuple[int, dict]] = []
+
+    def _json(self, status: int, body: dict) -> None:
+        self.sent.append((status, body))
+
+
+@pytest.mark.parametrize("layout", ["alone", "interrupted"])
+def test_commission_export_and_deploy_refuse_a_legacy_project_with_the_advice(
+    systems_root: pathlib.Path, tmp_path: pathlib.Path, layout: str
+) -> None:
+    """Export, preflight, launch, stop and restart share one gate. It used to
+    call such a project imported and send the user to Deploy, which failed."""
+    pdir = _authored_legacy(systems_root, layout)
+    before = _snapshot(pdir)
+
+    handler = _Handler()
+    assert commission._reject_imported(handler, "legacy", ".anpkg export") is True
+    assert handler.sent == [(409, {"error": projects.LEGACY_SYSTEM_WARNING, "code": "legacy_project"})]
+
+    with pytest.raises(exporter.ExportError, match=ADVICE):
+        exporter.build_package(project_dir=pdir, out_path=tmp_path / "out.anpkg")
+    assert not (tmp_path / "out.anpkg").exists()
+
+    with pytest.raises(deploy.DeployError, match=ADVICE):
+        deploy.materialize_project_dir(pdir, tmp_path / "stage")
+
+    assert _snapshot(pdir) == before

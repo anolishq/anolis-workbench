@@ -270,13 +270,7 @@ def is_authored(name: str) -> bool:
     return canonical.is_authored(_read_sidecar(pdir))
 
 
-# What opening a retired system.json project says (anolishq/.github#205). The
-# workbench no longer converts one; 0.33.x was the last release that did.
-LEGACY_SYSTEM_WARNING = (
-    "This project is in the retired system.json format, which this workbench no longer "
-    "reads. Open it once with anolis-workbench 0.33.x, which converts it in place, then "
-    "open it here."
-)
+LEGACY_SYSTEM_WARNING = machine_profile.LEGACY_SYSTEM_WARNING
 
 
 def _dir_format(pdir: pathlib.Path) -> str | None:
@@ -286,7 +280,7 @@ def _dir_format(pdir: pathlib.Path) -> str | None:
     reports FORMAT_SYSTEM even beside a machine-profile.yaml (what an
     interrupted conversion left); nothing reads or rewrites it.
     """
-    if (pdir / "system.json").is_file():
+    if machine_profile.is_legacy_system_dir(pdir):
         return FORMAT_SYSTEM
     sidecar = _read_sidecar(pdir)
     if sidecar and sidecar.get("format") == FORMAT_MACHINE_PROFILE:

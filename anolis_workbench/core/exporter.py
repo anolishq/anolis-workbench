@@ -45,6 +45,8 @@ def build_package(project_dir: pathlib.Path, out_path: pathlib.Path) -> None:
     """
     out_path = out_path.resolve()  # canonicalize before any path operations
     project_root = project_dir.resolve()
+    if machine_profile.is_legacy_system_dir(project_root):
+        raise ExportError(machine_profile.LEGACY_SYSTEM_WARNING)
     if not (project_root / machine_profile.PROFILE_FILENAME).is_file():
         raise ExportError(f"Project file not found: {project_root / machine_profile.PROFILE_FILENAME}")
 
