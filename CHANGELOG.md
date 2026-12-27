@@ -56,7 +56,7 @@ Upgrade notes:
   its behaviour tree as `behaviors/<file>.xml`, relative to itself, as the
   runtime resolves a relative tree path. It used to write
   `runtime/behaviors/<file>.xml`, relative to the package root, which the
-  runtime found only through a deprecated fallback to its start directory.
+  runtime found only by its second lookup, from its start directory.
   `anolis-validate` reads both forms, so packages already exported still
   validate (anolishq/.github#205).
   A package exported by this version fails `anolis-validate` from workbench
