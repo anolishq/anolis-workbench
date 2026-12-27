@@ -86,8 +86,7 @@ def provision_project(
     source = system_path if system_path is not None else paths_module.TEMPLATES_ROOT / template_name
     if source.is_file():  # a file handed to the CLI: its directory is the source
         source = source.parent
-    # Refused before anything is replaced: --force would otherwise delete the
-    # existing project and only then find the source unusable.
+    # A legacy source is refused before --force removes the existing project.
     _refuse_legacy_source(source)
 
     project_dir = systems_root / project_name
@@ -140,18 +139,18 @@ def provision_project(
 
 
 def _refuse_legacy_source(source: Path) -> None:
-    """Refuse a retired system.json project as a provisioning source.
+    """Refuse a retired system.json project as a provisioning source, even
+    beside a profile (an interrupted conversion), as the workspace does.
 
     The conversion to the canonical layout was removed (anolishq/.github#205);
     without this the operator would only be told the template was not found.
     Raised as the FileNotFoundError that message was, so every caller that
     reported it reports this.
     """
-    if (source / "system.json").is_file() and not (source / machine_profile.PROFILE_FILENAME).is_file():
+    if machine_profile.is_legacy_system_dir(source):
         raise FileNotFoundError(
             f"{source} holds a system.json project, a retired format this workbench no longer reads. "
-            "Open it once with anolis-workbench 0.33.x, which converts it in place, then provision "
-            "from the converted project directory."
+            + machine_profile.LEGACY_SYSTEM_SOURCE_ADVICE
         )
 
 

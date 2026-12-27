@@ -68,19 +68,21 @@ Upgrade notes:
   shipped in v0.14.0. A project directory still holding a `system.json`,
   with or without a `machine-profile.yaml` beside it, is listed but
   refused: it opens read-only with one warning, and saving, copying,
-  export, deploy, preflight and launch refuse it with the same advice. No
-  file in it is changed; it can still be renamed or deleted.
-  `anolis-provision --system` refuses a `system.json` file, or a directory
-  holding one and no `machine-profile.yaml`, rather than reporting a
-  missing template. To keep such a project, open it once
-  with anolis-workbench 0.33.x, which converts it in place, then open it
-  with this version.
+  export, deploy, preflight and launch refuse it with the same advice.
+  Opening it or a refused action changes nothing in it; it can still be
+  renamed or deleted. `anolis-provision --system` and import refuse a
+  `system.json` project as a source, with or without a profile beside it,
+  rather than reporting a missing template. To keep such a project, put it
+  in the projects directory of an anolis-workbench 0.33.x workspace, open it
+  there once, which converts it in place, then use it with this version.
 - **Breaking:** export refuses a runtime variant whose `automation` block
   names its tree with `behavior_tree_path`, and `anolis-validate` refuses a
   package that does. The anolis runtime refuses it too
-  (anolishq/anolis#1102). Every earlier export wrote `behavior_tree`, so packages already exported
-  are not affected. Rename the key to `automation.behavior_tree` in the
-  project's runtime config, then export again.
+  (anolishq/anolis#1102). Every earlier export that named a tree wrote it
+  as `behavior_tree`; only an empty `behavior_tree_path: ""` could be
+  carried into a package, which now fails validation. Rename the key to
+  `automation.behavior_tree` in the project's runtime config, then export
+  again.
 
 ### Fixed
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import shutil
 
 import pytest
 
@@ -15,6 +16,9 @@ from anolis_workbench.core import deploy, exporter, installer, machine_profile, 
 from anolis_workbench.server.routes import commission
 
 ADVICE = "Open it once with anolis-workbench 0.33.x, which converts it in place"
+# 0.33.x converts only projects in its workspace, so a source elsewhere is told
+# to move there first.
+SOURCE_ADVICE = "Copy it into the projects directory of an anolis-workbench 0.33.x workspace"
 SYSTEM_JSON = json.dumps({"schema_version": 2, "meta": {"name": "legacy"}}).encode("utf-8")
 
 
@@ -93,13 +97,29 @@ def test_a_legacy_project_counts_as_unreadable_when_scanning_pins(systems_root: 
     assert projects.projects_pinning("sim", "0.0.1") == ([], ["legacy"])
 
 
-@pytest.mark.parametrize("as_file", [True, False], ids=["the-system-json", "its-directory"])
-def test_provisioning_refuses_a_legacy_source_with_the_advice(
-    systems_root: pathlib.Path, tmp_path: pathlib.Path, as_file: bool
-) -> None:
+def _legacy_source(tmp_path: pathlib.Path, layout: str) -> pathlib.Path:
+    """A system.json project outside the workspace: bare, or beside a
+    complete profile (an interrupted conversion)."""
     source = tmp_path / "old-rig"
-    source.mkdir()
+    if layout == "interrupted":
+        installer.provision_project("sim-quickstart", "seed", tmp_path / "prefix")
+        shutil.copytree(projects.SYSTEMS_ROOT / "seed", source)
+    else:
+        source.mkdir()
     (source / "system.json").write_bytes(SYSTEM_JSON)
+    return source
+
+
+@pytest.mark.parametrize(
+    ("layout", "as_file"),
+    [("bare", True), ("bare", False), ("interrupted", False)],
+    ids=["the-system-json", "its-directory", "interrupted-conversion"],
+)
+def test_provisioning_refuses_a_legacy_source_with_the_advice(
+    systems_root: pathlib.Path, tmp_path: pathlib.Path, layout: str, as_file: bool
+) -> None:
+    source = _legacy_source(tmp_path, layout)
+    before = _snapshot(source)
 
     with pytest.raises(FileNotFoundError, match=r"0\.33\.x") as excinfo:
         installer.provision_project(
@@ -110,9 +130,25 @@ def test_provisioning_refuses_a_legacy_source_with_the_advice(
         )
 
     assert "retired format" in str(excinfo.value)
-    assert ADVICE in str(excinfo.value)
+    assert SOURCE_ADVICE in str(excinfo.value)
     assert not (systems_root / "rig").exists()
-    assert sorted(p.name for p in source.iterdir()) == ["system.json"]
+    assert _snapshot(source) == before
+
+
+@pytest.mark.parametrize("layout", ["bare", "interrupted"])
+def test_importing_a_legacy_source_is_refused_with_the_advice(
+    systems_root: pathlib.Path, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, layout: str
+) -> None:
+    monkeypatch.setenv("ANOLIS_IMPORT_ROOTS", str(tmp_path))
+    source = _legacy_source(tmp_path, layout)
+    before = _snapshot(source)
+
+    with pytest.raises(projects.ImportValidationError) as excinfo:
+        projects.import_project(str(source), "imported")
+
+    assert SOURCE_ADVICE in " ".join(excinfo.value.errors)
+    assert not (systems_root / "imported").exists()
+    assert _snapshot(source) == before
 
 
 def test_a_refused_legacy_source_does_not_replace_an_existing_project_under_force(

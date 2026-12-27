@@ -46,6 +46,15 @@ LEGACY_SYSTEM_WARNING = (
 )
 
 
+# The same, for a system.json project outside the workspace: 0.33.x converts
+# only projects in its workspace's projects directory.
+LEGACY_SYSTEM_SOURCE_ADVICE = (
+    "Copy it into the projects directory of an anolis-workbench 0.33.x workspace "
+    "(~/.anolis/systems/<name>/), open it there once, which converts it in place, then use "
+    "the converted directory."
+)
+
+
 def is_legacy_system_dir(project_dir: Path) -> bool:
     """A project directory still holding a system.json, even beside a profile
     (what an interrupted conversion left)."""
