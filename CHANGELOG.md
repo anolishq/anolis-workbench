@@ -53,11 +53,12 @@ Upgrade notes:
 ### Changed
 
 - **Breaking:** an exported package's `runtime/anolis-runtime.yaml` names
-  its behaviour tree as `behaviors/<file>.xml`, relative to itself, as the runtime resolves
-  a relative tree path. It used to write `runtime/behaviors/<file>.xml`,
-  relative to the package root, which the runtime found only through a
-  deprecated fallback to its start directory. `anolis-validate` reads both
-  forms, so packages already exported still validate (anolishq/.github#205).
+  its behaviour tree as `behaviors/<file>.xml`, relative to itself, as the
+  runtime resolves a relative tree path. It used to write
+  `runtime/behaviors/<file>.xml`, relative to the package root, which the
+  runtime found only through a deprecated fallback to its start directory.
+  `anolis-validate` reads both forms, so packages already exported still
+  validate (anolishq/.github#205).
   A package exported by this version fails `anolis-validate` from workbench
   0.33.4 and earlier (`referenced file not found: behaviors/<file>.xml`), so
   validate it with this version or later.
