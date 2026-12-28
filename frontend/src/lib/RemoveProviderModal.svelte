@@ -30,8 +30,8 @@
     stop does. The runtime can refuse to start while they name a missing provider.
   </p>
   <p>
-    To fix them, add a provider and give it the ID they name. Or edit them in the project's config
-    files: save here first, which needs at least one provider in every variant, and afterwards go to
-    Home and open the project again. Saving from a page left open replaces your edits.
+    To fix them, add a provider with each ID they name. Or edit them in the project's config files:
+    save here first, which needs at least one provider in every variant, and afterwards go to Home
+    and open the project again. Saving from a page left open replaces your edits.
   </p>
 </ConfirmModal>

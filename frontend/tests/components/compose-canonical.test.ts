@@ -645,7 +645,7 @@ describe("Compose.svelte — removing a variant removes the providers only it ra
     expect(Object.keys(doc.host_paths?.providers ?? {})).toEqual(["sim0"]);
   });
 
-  // pump0 runs only in the automation variant, whose own entry goes with it.
+  // pump0 and pump1 run only in the automation variant, whose own entry goes with it.
   function docWithPump() {
     const doc = withProvider(createProjectDocument("demo"), "sim0", "sim");
     doc.variants[AUTOMATION_VARIANT] = {
@@ -653,6 +653,7 @@ describe("Compose.svelte — removing a variant removes the providers only it ra
       health: { excluded_signals: [{ device_handle: "pump0/m", signals: ["s"] }] },
     };
     withProvider(doc, "pump0", "sim", {}, { variant: AUTOMATION_VARIANT });
+    withProvider(doc, "pump1", "sim", {}, { variant: AUTOMATION_VARIANT });
     doc.profile.validation = { expected_providers: ["sim0", "pump0"] };
     return doc;
   }
@@ -694,7 +695,7 @@ describe("Compose.svelte — removing a variant removes the providers only it ra
     const onDirty = await removeVariant(doc);
 
     const dialog = screen.getByRole("dialog", { name: "Remove the automation variant?" });
-    expect(dialog).toHaveTextContent("pump0");
+    expect(dialog).toHaveTextContent("removes pump0, pump1, which only this variant runs");
     expect(
       within(dialog)
         .getAllByRole("listitem")

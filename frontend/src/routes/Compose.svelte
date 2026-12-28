@@ -174,9 +174,8 @@
     const stillRun = new Set(
       Object.values(otherVariants(doc)).flatMap((c) => (c.providers ?? []).map((p) => p.id)),
     );
-    return (doc.variants[AUTOMATION_VARIANT]?.providers ?? [])
-      .map((p) => p.id)
-      .filter((id) => !stillRun.has(id));
+    const ids = new Set((doc.variants[AUTOMATION_VARIANT]?.providers ?? []).map((p) => p.id));
+    return [...ids].filter((id) => !stillRun.has(id));
   }
 
   function askRemoveAutomationVariant(): void {
@@ -369,7 +368,7 @@
 <RemoveProviderModal
   entries={removingVariant?.entries ?? null}
   title="Remove the automation variant?"
-  lead={`This also removes ${removingVariant?.ids.join(" and ") ?? ""}, which only this variant runs. These entries would still name what it removes:`}
+  lead={`This also removes ${removingVariant?.ids.join(", ") ?? ""}, which only this variant runs. These entries would still name what it removes:`}
   confirmLabel="Remove variant"
   onConfirm={() => {
     removingVariant = null;
