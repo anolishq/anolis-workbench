@@ -367,7 +367,6 @@ describe("ProviderList.svelte", () => {
       show(doc);
       await fireEvent.blur(screen.getByTitle("Provider ID"), { target: { value: "rig0" } });
       expect(hooks(doc)).toEqual(["rig0/motorctl0"]);
-      expect(screen.queryByTestId("tree-handles-note")).not.toBeInTheDocument();
     });
 
     it("remove lists them first, and cancelling removes nothing", async () => {
@@ -395,24 +394,43 @@ describe("ProviderList.svelte", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
-    it.each([
-      ["rename", "rig0"],
-      ["remove", ""],
-    ])("%s says a behaviour tree file is not changed", async (action, newId) => {
+    it("remove lists an entry in another variant or the operator panel", async () => {
       const doc = docWithSim();
-      doc.variants[MANUAL_VARIANT].automation = {
-        enabled: true,
-        behavior_tree: "../anolis-projects/projects/demo/behaviors/main.xml",
+      doc.variants[AUTOMATION_VARIANT] = {
+        health: { excluded_signals: [{ device_handle: "sim0/d", signals: ["s"] }] },
+      };
+      doc.profile.operator = { readings: [{ signal: "sim0/d/s", label: "S" }] };
+      show(doc);
+      await fireEvent.click(screen.getByRole("button", { name: "✕ Remove" }));
+      const items = within(screen.getByRole("dialog")).getAllByRole("listitem");
+      expect(items.map((li) => li.textContent)).toEqual([
+        "automation: health.excluded_signals[0].device_handle (sim0/d)",
+        "profile: operator.readings[0].signal (sim0/d/s)",
+      ]);
+    });
+
+    it("keeps the profile's expected provider IDs in step", async () => {
+      const doc = docWithSim();
+      doc.profile.validation = { expected_providers: ["aux0", "sim0"] };
+      show(doc);
+      await fireEvent.blur(screen.getByTitle("Provider ID"), { target: { value: "rig0" } });
+      expect(doc.profile.validation.expected_providers).toEqual(["aux0", "rig0"]);
+      await fireEvent.click(screen.getByRole("button", { name: "✕ Remove" }));
+      expect(doc.profile.validation.expected_providers).toEqual(["aux0"]);
+    });
+
+    it.each([true, false])("names the behaviour tree when automation is %s", (enabled) => {
+      const doc = docWithSim();
+      doc.variants[AUTOMATION_VARIANT] = {
+        automation: {
+          enabled,
+          behavior_tree: "../anolis-projects/projects/demo/behaviors/main.xml",
+        },
       };
       show(doc);
-      if (action === "rename") {
-        await fireEvent.blur(screen.getByTitle("Provider ID"), { target: { value: newId } });
-      } else {
-        await fireEvent.click(screen.getByRole("button", { name: "✕ Remove" }));
-      }
-      const note = screen.getByTestId("tree-handles-note");
-      expect(note).toHaveTextContent("main.xml");
-      expect(note).toHaveTextContent("sim0/");
+      const note = screen.queryByTestId("tree-handles-note");
+      if (enabled) expect(note).toHaveTextContent("main.xml");
+      else expect(note).not.toBeInTheDocument();
     });
   });
 

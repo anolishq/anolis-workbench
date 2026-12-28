@@ -30,7 +30,7 @@
    * rejected by the backend, and would be rejected by install.sh after that.
    *
    * Other settings name a provider in a handle (provider-handles.ts), and the
-   * runtime refuses one whose provider is gone. A rename moves them. A removal
+   * runtime can refuse one whose provider is gone. A rename moves them. A removal
    * lists them and leaves them: dropping a safe-state call or the stop status
    * would change what a stop does.
    */
@@ -66,6 +66,13 @@
 
   const entries = $derived(
     (doc.variants?.[variantName]?.providers ?? []) as RuntimeProviderEntry[],
+  );
+
+  /** Behaviour trees the runtime loads. They name providers too, and are edited outside Compose. */
+  const trees = $derived(
+    Object.values(doc.variants ?? {})
+      .filter((config) => config.automation?.enabled && config.automation.behavior_tree)
+      .map((config) => String(config.automation?.behavior_tree).split("/").pop()),
   );
 
   /** Kinds the profile pins. install.sh refuses a command that resolves to an unpinned kind. */
@@ -150,6 +157,14 @@
     if (compat) delete compat[id];
   }
 
+  /** `validation.expected_providers` lists bare provider IDs, which must be declared. */
+  function setExpected(update: (ids: unknown[]) => unknown[]): void {
+    const validation = asObject(doc.profile?.validation);
+    if (Array.isArray(validation?.expected_providers)) {
+      validation.expected_providers = update(validation.expected_providers);
+    }
+  }
+
   // seedConfig and renameProvider keep provider.name equal to the id, so the
   // form shows it rather than asking for it a second time.
   const DERIVED_FIELDS = { "provider.name": "Follows the provider ID." };
@@ -186,21 +201,9 @@
     else removeProvider(id);
   }
 
-  /** A provider ID that is gone from the project, and the behaviour trees that may still name it. */
-  let treeNote = $state<{ machineId: string; id: string; trees: string[] } | null>(null);
-
-  function noteTrees(id: string): void {
-    const trees = Object.values(doc.variants ?? {})
-      .filter((config) => (config.providers ?? []).some((p) => p.id === id))
-      .map((config) => config.automation?.behavior_tree)
-      .filter((tree) => typeof tree === "string" && tree !== "")
-      .map((tree) => String(tree).split("/").pop() as string);
-    treeNote = trees.length > 0 ? { machineId, id, trees: [...new Set(trees)] } : null;
-  }
-
   function removeProvider(id: string): void {
-    noteTrees(id);
     undeclare(id);
+    setExpected((ids) => ids.filter((p) => p !== id));
     delete doc.providers?.[id];
     // Removed from EVERY variant: a variant may not run a provider the profile
     // no longer declares.
@@ -214,7 +217,6 @@
   }
 
   function renameProvider(oldId: string, newId: string): void {
-    noteTrees(oldId);
     const kind = kindOf(oldId);
     const instance = doc.providers?.[oldId];
     if (instance) {
@@ -236,6 +238,7 @@
       }
     }
     renameHandles(doc, oldId, newId);
+    setExpected((ids) => ids.map((p) => (p === oldId ? newId : p)));
 
     const hosts = doc.host_paths?.providers;
     if (hosts && hosts[oldId] !== undefined) {
@@ -304,12 +307,12 @@
     </p>
   {/if}
 
-  {#if treeNote && treeNote.machineId === machineId}
-    <div class="bus-note note-warning" data-testid="tree-handles-note">
-      The workbench does not change behaviour tree files. If {treeNote.trees.join(" or ")} has a device_handle
-      starting <code>{treeNote.id}/</code>, change it there: the runtime refuses to start with a
-      tree that names a provider the project does not have.
-    </div>
+  {#if trees.length > 0}
+    <p class="muted" data-testid="tree-handles-note">
+      Compose does not change behaviour tree files. If you rename or remove a provider that
+      {trees.join(" or ")} names, change it there too: the runtime refuses to start with a tree that names
+      a missing provider.
+    </p>
   {/if}
 
   <div class="provider-list">
@@ -583,8 +586,12 @@
     {#each removing?.entries ?? [] as entry (entry)}<li>{entry}</li>{/each}
   </ul>
   <p>
-    They stay in the project, because removing one can change what a stop does. The runtime can
-    refuse to start while they name a missing provider. Edit them in the project's config files, or
-    add a provider and give it the ID <code>{removing?.id}</code>.
+    They stay in the project, because deleting one, such as a safe-state call, can change what a
+    stop does. The runtime can refuse to start while they name a missing provider.
+  </p>
+  <p>
+    To fix them, add a provider and give it the ID <code>{removing?.id}</code>. Or save, edit them
+    in the project's config files, and reopen the project here before you save again: saving from
+    this page replaces those files.
   </p>
 </ConfirmModal>
