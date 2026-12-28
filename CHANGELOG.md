@@ -13,7 +13,11 @@ Historical note:
 
 ## [Unreleased]
 
-Upgrade notes:
+## [0.34.0] - 2026-12-28
+
+0.34.0 is a minor release because some projects and packages that 0.33.4
+accepted are now refused. Read these notes and the **Breaking** entries before
+upgrading:
 
 - Deploy refuses a machine profile whose `components.runtime.version` is not
   a release number `X.Y.Z`, before it downloads anything. A pin such as
@@ -39,7 +43,8 @@ Upgrade notes:
   or from the next workbench start.
 - Saving a project checks a simulator provider's config against
   anolis-provider-sim 0.5.0, which refuses a device type or key it does not
-  know and a key of another device type. 0.4.0's schema accepted all three.
+  know and a key of another device type. The schema 0.33.4 used accepted all
+  three.
   Compose cannot remove an unknown key: delete it in the provider's config
   file.
 - Projects are checked against anolis 0.20.0, which no longer accepts names
@@ -73,7 +78,9 @@ Upgrade notes:
 ### Changed
 
 - The contracts and schemas are those of anolis 0.20.0, and the
-  sim-quickstart template pins it.
+  sim-quickstart template pins it. The packaged provider schemas are those of
+  anolis-provider-bread 0.17.0, anolis-provider-ezo 0.7.0 and
+  anolis-provider-sim 0.5.0.
 - **Breaking:** an exported package's `runtime/anolis-runtime.yaml` names
   its behaviour tree as `behaviors/<file>.xml`, relative to itself, as the
   runtime resolves a relative tree path. It used to write
@@ -296,9 +303,8 @@ Upgrade notes:
 
 - **A trip-recovery step sends the bool the machine profile gives**. The
   machine-profile schema lets a bool argument be `true`, `"true"` or `1`,
-  and `false`, `"false"` or `0`. Since an unreleased change, Operate sent
-  anything but a real `true` as false and marked the step Done. Any other
-  value is now refused, with the step left to fix, and nothing is sent.
+  and `false`, `"false"` or `0`. Any other value is refused, with the step left
+  to fix, and nothing is sent.
   Operate's text and choice fields also show a value kept from an argument's
   old type as empty, as the call treats it.
 
