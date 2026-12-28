@@ -1,7 +1,7 @@
 {
   "config_schema_version": 1,
   "provider": "anolis-provider-sim",
-  "provider_version": "0.4.0",
+  "provider_version": "0.5.0",
   "schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -54,13 +54,125 @@
             "type": {
               "type": "string",
               "title": "Device type",
-              "description": "A device type registered with the factory; the built-in set is tempctl, motorctl, relayio, analogsensor.",
-              "minLength": 1
+              "oneOf": [
+                {
+                  "const": "tempctl",
+                  "title": "Temperature controller"
+                },
+                {
+                  "const": "motorctl",
+                  "title": "Motor controller"
+                },
+                {
+                  "const": "relayio",
+                  "title": "Relay and digital I/O"
+                },
+                {
+                  "const": "analogsensor",
+                  "title": "Analog sensor"
+                }
+              ]
+            },
+            "initial_temp": {
+              "type": "number",
+              "title": "Initial temperature (°C)",
+              "description": "tempctl only: starting temperature of both channels."
+            },
+            "temp_range": {
+              "type": "array",
+              "title": "Temperature range (°C)",
+              "description": "tempctl only: [min, max], min below max; initial_temp must lie within it.",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "max_speed": {
+              "type": "number",
+              "title": "Maximum speed (RPM)",
+              "description": "motorctl only: speed at full duty, in (0, 10000]."
             }
           },
           "required": [
             "id",
             "type"
+          ],
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "tempctl"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "max_speed": false
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "motorctl"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "initial_temp": false,
+                  "temp_range": false
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "relayio"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "initial_temp": false,
+                  "temp_range": false,
+                  "max_speed": false
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "analogsensor"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "initial_temp": false,
+                  "temp_range": false,
+                  "max_speed": false
+                }
+              }
+            }
           ]
         }
       },
@@ -181,6 +293,143 @@
             }
           }
         ]
+      },
+      "faults": {
+        "type": "object",
+        "title": "Fault injection",
+        "description": "Faults switched on from config; each is off unless present.",
+        "properties": {
+          "wedged_handler": {
+            "type": "object",
+            "title": "Wedged handler",
+            "description": "One call or read on a device blocks, as a handler stuck on a hung bus would.",
+            "properties": {
+              "device": {
+                "type": "string",
+                "title": "Device id",
+                "minLength": 1
+              },
+              "operation": {
+                "type": "string",
+                "title": "Operation",
+                "oneOf": [
+                  {
+                    "const": "call",
+                    "title": "A function call"
+                  },
+                  {
+                    "const": "read",
+                    "title": "A signal read"
+                  }
+                ],
+                "default": "call"
+              },
+              "after": {
+                "type": "integer",
+                "title": "Answered first",
+                "description": "Matching requests answered normally before the one that blocks.",
+                "minimum": 0,
+                "default": 0
+              },
+              "hold_ms": {
+                "type": "integer",
+                "title": "Hold (ms)",
+                "description": "How long the request blocks; 0 holds it until the provider's input ends.",
+                "minimum": 0,
+                "maximum": 86400000,
+                "default": 0
+              }
+            },
+            "required": [
+              "device"
+            ],
+            "additionalProperties": false
+          },
+          "slow_device": {
+            "type": "object",
+            "title": "Slow device",
+            "description": "A fixed latency before each matching call or read.",
+            "properties": {
+              "latency_ms": {
+                "type": "integer",
+                "title": "Latency (ms)",
+                "minimum": 1,
+                "maximum": 600000
+              },
+              "device": {
+                "type": "string",
+                "title": "Device id",
+                "description": "The device to slow; every device when absent.",
+                "minLength": 1
+              },
+              "operations": {
+                "type": "array",
+                "title": "Operations",
+                "description": "Calls, reads or both; both when absent.",
+                "items": {
+                  "type": "string",
+                  "oneOf": [
+                    {
+                      "const": "call",
+                      "title": "Function calls"
+                    },
+                    {
+                      "const": "read",
+                      "title": "Signal reads"
+                    }
+                  ]
+                },
+                "minItems": 1,
+                "uniqueItems": true,
+                "x-anolis-unique": true
+              }
+            },
+            "required": [
+              "latency_ms"
+            ],
+            "additionalProperties": false
+          },
+          "dropped_responses": {
+            "type": "object",
+            "title": "Dropped responses",
+            "description": "Every Nth request of the listed kinds is handled but not answered, so the runtime sees a timeout with the framing intact.",
+            "properties": {
+              "kinds": {
+                "type": "array",
+                "title": "Request kinds",
+                "description": "Kinds whose responses may be dropped; Hello is never dropped.",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "wait_ready",
+                    "list_devices",
+                    "describe_device",
+                    "read_signals",
+                    "call",
+                    "get_health",
+                    "set_will",
+                    "heartbeat"
+                  ]
+                },
+                "minItems": 1,
+                "uniqueItems": true,
+                "x-anolis-unique": true
+              },
+              "every_nth": {
+                "type": "integer",
+                "title": "Every Nth",
+                "description": "Drop the Nth, 2Nth, ... request of those kinds; 1 drops them all.",
+                "minimum": 1,
+                "default": 1
+              }
+            },
+            "required": [
+              "kinds"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
       }
     },
     "required": [

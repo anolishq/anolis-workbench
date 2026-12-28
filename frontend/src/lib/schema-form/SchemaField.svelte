@@ -86,9 +86,31 @@
   const childConditionals = $derived(childRecord ? resolveConditionals(schema, childRecord) : null);
 
   function childChanged(): void {
-    if (isObject && asObject(parent[key]) === null && Object.keys(draft).length > 0) {
+    const committed = asObject(parent[key]);
+    if (isObject && committed === null && Object.keys(draft).length > 0) {
       parent[key] = draft;
+    } else if (isObject && committed && !required && Object.keys(committed).length === 0) {
+      // Clearing its last field takes an optional section out again.
+      delete parent[key];
     }
+    onChanged();
+  }
+
+  // An optional section that is not in the document asks for nothing: its
+  // required fields are required only once it is there.
+  const present = $derived(isObject && asObject(parent[key]) !== null);
+  const inUse = $derived(required || present);
+  // A section with a derived field (the provider's name) is the caller's.
+  const removable = $derived(present && !required && Object.keys(childDerived).length === 0);
+
+  // Counts removals: the fields are built anew after one, since each nested
+  // section holds a draft of its own that would keep what was typed.
+  let removals = $state(0);
+
+  function removeSection(): void {
+    delete parent[key];
+    for (const childKey of Object.keys(draft)) delete draft[childKey];
+    removals += 1;
     onChanged();
   }
 
@@ -139,23 +161,35 @@
 {:else if isObject && childProperties.length > 0}
   <fieldset class="schema-object">
     <legend>{label}</legend>
-    {#if description}<span class="field-note">{description}</span>{/if}
-    {#if childRecord && childConditionals}
-      {#each childProperties as [childKey, childSchema] (childKey)}
-        {#if !childConditionals.forbidden.has(childKey)}
-          <SchemaFieldSelf
-            schema={childSchema}
-            key={childKey}
-            required={childConditionals.required.has(childKey)}
-            requiredReason={childConditionals.reasons.get(childKey) ?? null}
-            parent={childRecord}
-            onChanged={childChanged}
-            {i2cImport}
-            derivedFields={childDerived}
-          />
-        {/if}
-      {/each}
+    {#if removable}
+      <button
+        type="button"
+        class="btn-small"
+        aria-label={`Remove ${label}`}
+        onclick={removeSection}
+      >
+        Remove
+      </button>
     {/if}
+    {#if description}<span class="field-note">{description}</span>{/if}
+    {#key removals}
+      {#if childRecord && childConditionals}
+        {#each childProperties as [childKey, childSchema] (childKey)}
+          {#if !childConditionals.forbidden.has(childKey)}
+            <SchemaFieldSelf
+              schema={childSchema}
+              key={childKey}
+              required={inUse && childConditionals.required.has(childKey)}
+              requiredReason={childConditionals.reasons.get(childKey) ?? null}
+              parent={childRecord}
+              onChanged={childChanged}
+              {i2cImport}
+              derivedFields={childDerived}
+            />
+          {/if}
+        {/each}
+      {/if}
+    {/key}
   </fieldset>
 {:else if isObject}
   <!-- Nothing to author: every declared property is const. -->

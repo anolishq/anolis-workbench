@@ -215,6 +215,12 @@ function ifMatches(condition: UnknownRecord, record: UnknownRecord): boolean {
   return true;
 }
 
+function requiredKeys(schema: SchemaNode): string[] {
+  return Array.isArray(schema.required)
+    ? schema.required.filter((k): k is string => typeof k === "string")
+    : [];
+}
+
 /**
  * Seed value for an object schema: declared defaults and consts, required
  * sub-objects (recursively), and empty arrays for object-item arrays.
@@ -223,11 +229,7 @@ function ifMatches(condition: UnknownRecord, record: UnknownRecord): boolean {
  */
 export function defaultsFor(schema: SchemaNode): UnknownRecord {
   const out: UnknownRecord = {};
-  const requiredKeys = new Set<string>(
-    Array.isArray(schema.required)
-      ? schema.required.filter((k): k is string => typeof k === "string")
-      : [],
-  );
+  const required = requiredKeys(schema);
   for (const [key, prop] of properties(schema)) {
     if (prop.default !== undefined) {
       out[key] = structuredClone(prop.default);
@@ -235,7 +237,10 @@ export function defaultsFor(schema: SchemaNode): UnknownRecord {
       out[key] = structuredClone(prop.const);
     } else if (isObjectSchema(prop)) {
       const sub = defaultsFor(prop);
-      if (requiredKeys.has(key) || Object.keys(sub).length > 0) out[key] = sub;
+      // An optional section is seeded only when its defaults alone make it
+      // valid: a part of one could not be saved.
+      const complete = requiredKeys(prop).every((k) => sub[k] !== undefined);
+      if (required.includes(key) || (complete && Object.keys(sub).length > 0)) out[key] = sub;
     } else if (isArraySchema(prop)) {
       const items = itemsSchema(prop);
       if (items && isObjectSchema(items)) out[key] = [];
@@ -307,7 +312,7 @@ export function validateField(
     }
     case "number": {
       const n = typeof value === "number" ? value : Number(value);
-      if (Number.isNaN(n)) return "Must be a number";
+      if (!Number.isFinite(n)) return "Must be a number";
       if (control.integer && !Number.isInteger(n)) return "Must be an integer";
       if (control.min !== undefined && n < control.min) return `Must be >= ${control.min}`;
       if (control.max !== undefined && n > control.max) return `Must be <= ${control.max}`;
