@@ -35,8 +35,9 @@ upgrading:
   is missing. Both used to pass and fail later on the target (#666, #675).
 - One target with a bad `port` or host refuses the whole `fleet.yaml`, before
   any target is provisioned.
-- Rollback fetches the latest anolis release's `install.sh`, and now refuses
-  a latest tag that is not `X.Y.Z`.
+- Rollback runs the installed runtime's release of `install.sh`. It uses the
+  latest release's only when the installed version cannot be read, and then
+  refuses a latest tag that is not `X.Y.Z`.
 - A Ctrl-C in the terminal running `anolis-workbench` no longer stops a
   machine the workbench launched. Quitting the desktop app now stops its
   server, and still leaves the machine running. Stop the machine from
