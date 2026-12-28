@@ -347,6 +347,75 @@ describe("ProviderList.svelte", () => {
     }
   });
 
+  describe("handles elsewhere that name the provider (#1059)", () => {
+    function docWithHook(): ProjectDocument {
+      const doc = docWithSim();
+      doc.variants[MANUAL_VARIANT].safety = {
+        safe_state: { hooks: [{ device_handle: "sim0/motorctl0", function_name: "stop" }] },
+      };
+      return doc;
+    }
+    const hooks = (doc: ProjectDocument) =>
+      doc.variants[MANUAL_VARIANT].safety?.safe_state?.hooks?.map((h) => h.device_handle);
+    const show = (doc: ProjectDocument) =>
+      render(ProviderList, {
+        props: { doc, providerSchemas: schemasResponse(), onChanged: vi.fn() },
+      });
+
+    it("rename moves them with the provider", async () => {
+      const doc = docWithHook();
+      show(doc);
+      await fireEvent.blur(screen.getByTitle("Provider ID"), { target: { value: "rig0" } });
+      expect(hooks(doc)).toEqual(["rig0/motorctl0"]);
+      expect(screen.queryByTestId("tree-handles-note")).not.toBeInTheDocument();
+    });
+
+    it("remove lists them first, and cancelling removes nothing", async () => {
+      const doc = docWithHook();
+      show(doc);
+      await fireEvent.click(screen.getByRole("button", { name: "✕ Remove" }));
+      const dialog = screen.getByRole("dialog", { name: "Remove sim0?" });
+      expect(
+        within(dialog).getByText(
+          "manual: safety.safe_state.hooks[0].device_handle (sim0/motorctl0)",
+        ),
+      ).toBeInTheDocument();
+      await fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(doc.providers.sim0).toBeDefined();
+    });
+
+    it("remove, once confirmed, leaves them as they are", async () => {
+      const doc = docWithHook();
+      show(doc);
+      await fireEvent.click(screen.getByRole("button", { name: "✕ Remove" }));
+      await fireEvent.click(screen.getByRole("button", { name: "Remove provider" }));
+      expect(doc.providers.sim0).toBeUndefined();
+      expect(hooks(doc)).toEqual(["sim0/motorctl0"]);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["rename", "rig0"],
+      ["remove", ""],
+    ])("%s says a behaviour tree file is not changed", async (action, newId) => {
+      const doc = docWithSim();
+      doc.variants[MANUAL_VARIANT].automation = {
+        enabled: true,
+        behavior_tree: "../anolis-projects/projects/demo/behaviors/main.xml",
+      };
+      show(doc);
+      if (action === "rename") {
+        await fireEvent.blur(screen.getByTitle("Provider ID"), { target: { value: newId } });
+      } else {
+        await fireEvent.click(screen.getByRole("button", { name: "✕ Remove" }));
+      }
+      const note = screen.getByTestId("tree-handles-note");
+      expect(note).toHaveTextContent("main.xml");
+      expect(note).toHaveTextContent("sim0/");
+    });
+  });
+
   it("warns when a provider runs a kind the profile does not pin", () => {
     const doc = createProjectDocument("demo");
     withProvider(doc, "sim0", "sim", { provider: { name: "sim0" } });

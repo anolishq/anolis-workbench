@@ -86,6 +86,15 @@ Upgrade notes:
 
 ### Fixed
 
+- Renaming a provider in Compose also moves the settings that name it in a
+  `provider/device` handle: safe-state and mode-transition calls, the stop
+  chain, signals left out of device health, minimum polling rates and the
+  operator panel (#1059). They kept the old ID, which left calls and readings
+  pointing at nothing. anolis 0.19.0 refuses such a minimum polling rate, and
+  later releases refuse the rest except the operator panel's. Removing a
+  provider that settings still name now lists them and asks first, and leaves
+  them in the project. Compose says when a behaviour tree may still use the old
+  ID, since it does not change tree files.
 - A runtime the workbench did not start is named after a project only when
   something ties it to one: the project the install prefix's manifest names,
   or the one project that claims the port that answered (#559). It was named

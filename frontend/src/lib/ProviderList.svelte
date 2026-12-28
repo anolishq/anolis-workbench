@@ -12,6 +12,8 @@
     RuntimeProviderEntry,
     UnknownRecord,
   } from "./contracts";
+  import ConfirmModal from "./ConfirmModal.svelte";
+  import { entriesNaming, renameHandles } from "./provider-handles";
   import SchemaForm from "./schema-form/SchemaForm.svelte";
   import { asObject, defaultsFor, properties, type SchemaNode } from "./schema-form/schema";
 
@@ -26,6 +28,11 @@
    * it under `providers[]`, and the document carries its config. Add/remove/
    * rename here keep all three in step: a save that breaks the agreement is
    * rejected by the backend, and would be rejected by install.sh after that.
+   *
+   * Other settings name a provider in a handle (provider-handles.ts), and the
+   * runtime refuses one whose provider is gone. A rename moves them. A removal
+   * lists them and leaves them: dropping a safe-state call or the stop status
+   * would change what a stop does.
    */
   let {
     doc,
@@ -170,7 +177,29 @@
     onChanged();
   }
 
+  /** The provider a removal is waiting on, and the entries that still name it. */
+  let removing = $state<{ id: string; entries: string[] } | null>(null);
+
+  function askRemove(id: string): void {
+    const entries = entriesNaming(doc, id);
+    if (entries.length > 0) removing = { id, entries };
+    else removeProvider(id);
+  }
+
+  /** A provider ID that is gone from the project, and the behaviour trees that may still name it. */
+  let treeNote = $state<{ machineId: string; id: string; trees: string[] } | null>(null);
+
+  function noteTrees(id: string): void {
+    const trees = Object.values(doc.variants ?? {})
+      .filter((config) => (config.providers ?? []).some((p) => p.id === id))
+      .map((config) => config.automation?.behavior_tree)
+      .filter((tree) => typeof tree === "string" && tree !== "")
+      .map((tree) => String(tree).split("/").pop() as string);
+    treeNote = trees.length > 0 ? { machineId, id, trees: [...new Set(trees)] } : null;
+  }
+
   function removeProvider(id: string): void {
+    noteTrees(id);
     undeclare(id);
     delete doc.providers?.[id];
     // Removed from EVERY variant: a variant may not run a provider the profile
@@ -185,6 +214,7 @@
   }
 
   function renameProvider(oldId: string, newId: string): void {
+    noteTrees(oldId);
     const kind = kindOf(oldId);
     const instance = doc.providers?.[oldId];
     if (instance) {
@@ -205,6 +235,7 @@
         if (entry.id === oldId) retarget(entry, newId, kind);
       }
     }
+    renameHandles(doc, oldId, newId);
 
     const hosts = doc.host_paths?.providers;
     if (hosts && hosts[oldId] !== undefined) {
@@ -273,6 +304,14 @@
     </p>
   {/if}
 
+  {#if treeNote && treeNote.machineId === machineId}
+    <div class="bus-note note-warning" data-testid="tree-handles-note">
+      The workbench does not change behaviour tree files. If {treeNote.trees.join(" or ")} has a device_handle
+      starting <code>{treeNote.id}/</code>, change it there: the runtime refuses to start with a
+      tree that names a provider the project does not have.
+    </div>
+  {/if}
+
   <div class="provider-list">
     {#each entries as prov (prov.id)}
       {@const id = prov.id}
@@ -321,7 +360,7 @@
             {/each}
           </select>
 
-          <button type="button" class="btn-remove-provider" onclick={() => removeProvider(id)}>
+          <button type="button" class="btn-remove-provider" onclick={() => askRemove(id)}>
             ✕ Remove
           </button>
         </div>
@@ -527,3 +566,25 @@
     </button>
   </div>
 </section>
+
+<ConfirmModal
+  open={removing !== null}
+  title={`Remove ${removing?.id ?? ""}?`}
+  confirmLabel="Remove provider"
+  onConfirm={() => {
+    const id = removing?.id;
+    removing = null;
+    if (id !== undefined) removeProvider(id);
+  }}
+  onCancel={() => (removing = null)}
+>
+  <p>These entries still name <code>{removing?.id}</code>:</p>
+  <ul>
+    {#each removing?.entries ?? [] as entry (entry)}<li>{entry}</li>{/each}
+  </ul>
+  <p>
+    They stay in the project, because removing one can change what a stop does. The runtime can
+    refuse to start while they name a missing provider. Edit them in the project's config files, or
+    add a provider and give it the ID <code>{removing?.id}</code>.
+  </p>
+</ConfirmModal>
