@@ -20,8 +20,8 @@
       "asset": "anolis-provider-sim-0.5.0-config-schema.json",
       "manifest_asset": "anolis-provider-sim-0.5.0-config-schema-manifest.json"
     },
-    "schema_sha256": "440d2cabb99ad408f856d10469a50d7cca09f39ca78900811f3dc484f92f51c1",
-    "asset_sha256": "440d2cabb99ad408f856d10469a50d7cca09f39ca78900811f3dc484f92f51c1"
+    "schema_sha256": "d32c0033e21c994ad763041250fdf2fb11cbd6dda039af116031e8f3780df5cd",
+    "asset_sha256": "d32c0033e21c994ad763041250fdf2fb11cbd6dda039af116031e8f3780df5cd"
   },
-  "synced_at_utc": "2026-12-23T05:52:11Z"
+  "synced_at_utc": "2026-12-28T11:44:32Z"
 }
