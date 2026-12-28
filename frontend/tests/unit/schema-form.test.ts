@@ -185,6 +185,8 @@ describe("defaultsFor", () => {
     expect(seeded.startup_policy).toBe("strict");
     expect(seeded.simulation).toEqual({});
     expect(JSON.stringify(seeded)).not.toContain("tick_rate_hz");
+    // Its children have defaults, but also required keys without one.
+    expect(seeded).not.toHaveProperty("faults");
   });
 });
 

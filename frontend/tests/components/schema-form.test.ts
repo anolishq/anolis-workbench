@@ -31,6 +31,10 @@ function breadConfig(): UnknownRecord {
   });
 }
 
+function sectionOf(legend: string): HTMLElement {
+  return screen.getByText(legend, { selector: "legend" }).closest("fieldset") as HTMLElement;
+}
+
 describe("SchemaForm.svelte (bread envelope)", () => {
   it("renders schema titles, enum option titles and current values", () => {
     render(SchemaForm, {
@@ -234,6 +238,37 @@ describe("SchemaForm.svelte (sim envelope)", () => {
     expect(screen.getByText(/Initial temperature/)).toBeInTheDocument();
     expect(screen.getByDisplayValue("25")).toBeInTheDocument(); // an input now, not read-only JSON
     expect(screen.queryByText("Maximum speed (RPM)")).not.toBeInTheDocument();
+  });
+
+  it("adds a fault when one of its fields is set, and removes it when that is cleared", async () => {
+    const config = reactive({ devices: [], simulation: { mode: "inert" } }) as UnknownRecord;
+    render(SchemaForm, { props: { schema: simSchema, value: config, onChanged: vi.fn() } });
+
+    const latency = within(sectionOf("Slow device")).getAllByRole("spinbutton")[0];
+    await fireEvent.change(latency, { target: { value: "50" } });
+    expect(config.faults).toEqual({ slow_device: { latency_ms: 50 } });
+
+    await fireEvent.change(latency, { target: { value: "" } });
+    expect(config).not.toHaveProperty("faults");
+  });
+
+  it("stores a number list's entries as numbers, and drops the list with its last entry", async () => {
+    const device: UnknownRecord = { id: "tempctl0", type: "tempctl" };
+    const config = reactive({ devices: [device], simulation: { mode: "inert" } });
+    render(SchemaForm, { props: { schema: simSchema, value: config, onChanged: vi.fn() } });
+
+    const list = () =>
+      within(screen.getByText("Temperature range (°C)").closest(".schema-array") as HTMLElement);
+    const add = () => list().getByRole("button", { name: "Add to Temperature range (°C)" });
+    await fireEvent.click(add());
+    await fireEvent.click(add());
+    await fireEvent.change(list().getAllByRole("textbox")[0], { target: { value: "10" } });
+    await fireEvent.change(list().getAllByRole("textbox")[1], { target: { value: "50.5" } });
+    expect(config.devices[0].temp_range).toEqual([10, 50.5]);
+
+    await fireEvent.click(list().getAllByRole("button", { name: "✕" })[1]);
+    await fireEvent.click(list().getAllByRole("button", { name: "✕" })[0]);
+    expect(config.devices[0]).not.toHaveProperty("temp_range");
   });
 
   it("switching simulation mode to inert prunes tick_rate_hz", async () => {

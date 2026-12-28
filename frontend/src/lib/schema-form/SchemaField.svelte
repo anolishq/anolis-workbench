@@ -86,8 +86,12 @@
   const childConditionals = $derived(childRecord ? resolveConditionals(schema, childRecord) : null);
 
   function childChanged(): void {
-    if (isObject && asObject(parent[key]) === null && Object.keys(draft).length > 0) {
+    const committed = asObject(parent[key]);
+    if (isObject && committed === null && Object.keys(draft).length > 0) {
       parent[key] = draft;
+    } else if (isObject && committed && !required && Object.keys(committed).length === 0) {
+      // Clearing its last field takes an optional section out again.
+      delete parent[key];
     }
     onChanged();
   }

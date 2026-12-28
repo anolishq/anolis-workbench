@@ -37,9 +37,16 @@ Upgrade notes:
   quitting the desktop app, or a Ctrl-C in the terminal running
   `anolis-workbench`, no longer stops the machine. Stop it from Commission,
   or from the next workbench start.
+- Saving a project checks a simulator provider's config against
+  anolis-provider-sim 0.5.0, which refuses a device key it does not know and
+  a key of another device type. 0.4.0's schema accepted both. Compose cannot remove an
+  unknown key: delete it in the provider's config file.
 
 ### Added
 
+- Compose offers the simulator's device settings (`initial_temp`,
+  `temp_range`, `max_speed`) and fault injection, from the
+  anolis-provider-sim 0.5.0 schema.
 - **Projects can be renamed, copied and deleted from Home (#579).** "Edit a copy"
   turns an imported project into one the workbench can edit, under its own machine
   ID. Every setting is kept, but comments in the config files are not: the import
@@ -86,6 +93,12 @@ Upgrade notes:
 
 ### Fixed
 
+- Compose no longer adds part of an optional section of a provider's config to
+  a new provider. It added every default it found, also where the section
+  needs a value that has none, so the project could not be saved. Clearing the
+  last field of an optional section now removes the section.
+- Compose stores the entries of a number list as numbers. It stored text, which
+  the save refused.
 - Renaming a provider in Compose also moves the settings that name it in a
   `provider/device` handle: safe-state and mode-transition calls, the stop
   chain, signals left out of device health, minimum polling rates and the

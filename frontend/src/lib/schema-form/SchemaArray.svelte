@@ -7,6 +7,7 @@
     defaultsFor,
     descriptionFor,
     enumOptions,
+    fieldControl,
     isI2cField,
     isObjectSchema,
     itemsSchema,
@@ -123,6 +124,7 @@
   function removeItem(index: number): void {
     const list = ensureArray();
     list.splice(index, 1);
+    if (list.length === 0 && !required && Number(schema.minItems) > 0) delete parent[key];
     onChanged();
   }
 
@@ -137,6 +139,9 @@
     if (items && isI2cField(items) && !/^0[xX][0-9a-fA-F]+$/.test(text)) {
       const parsed = parseI2c(text);
       list[index] = parsed !== null ? parsed : text;
+    } else if (items && text !== "" && fieldControl(items).control === "number") {
+      const n = Number(text);
+      list[index] = Number.isNaN(n) ? text : n;
     } else {
       list[index] = text;
     }
