@@ -12,8 +12,14 @@
     RuntimeProviderEntry,
     UnknownRecord,
   } from "./contracts";
-  import ConfirmModal from "./ConfirmModal.svelte";
-  import { entriesNaming, renameHandles } from "./provider-handles";
+  import {
+    dropProvider,
+    entriesNaming,
+    renameHandles,
+    undeclareProvider,
+    updateExpectedProviders,
+  } from "./provider-handles";
+  import RemoveProviderModal from "./RemoveProviderModal.svelte";
   import SchemaForm from "./schema-form/SchemaForm.svelte";
   import { asObject, defaultsFor, properties, type SchemaNode } from "./schema-form/schema";
 
@@ -153,24 +159,6 @@
     compat[id] = carry ?? compat[id] ?? { strategy: "local-build", version: "unspecified" };
   }
 
-  function undeclare(id: string): void {
-    delete doc.profile?.providers?.[id];
-    const compat = asObject((doc.profile?.compatibility as UnknownRecord)?.providers);
-    if (compat) delete compat[id];
-  }
-
-  /**
-   * `validation.expected_providers` lists bare provider IDs, which must be
-   * declared. The schema refuses an empty or repeating list.
-   */
-  function setExpected(update: (ids: unknown[]) => unknown[]): void {
-    const validation = asObject(doc.profile?.validation);
-    if (!validation || !Array.isArray(validation.expected_providers)) return;
-    const ids = [...new Set(update(validation.expected_providers))];
-    if (ids.length > 0) validation.expected_providers = ids;
-    else delete validation.expected_providers;
-  }
-
   // seedConfig and renameProvider keep provider.name equal to the id, so the
   // form shows it rather than asking for it a second time.
   const DERIVED_FIELDS = { "provider.name": "Follows the provider ID." };
@@ -208,17 +196,7 @@
   }
 
   function removeProvider(id: string): void {
-    undeclare(id);
-    setExpected((ids) => ids.filter((p) => p !== id));
-    delete doc.providers?.[id];
-    // Removed from EVERY variant: a variant may not run a provider the profile
-    // no longer declares.
-    for (const config of Object.values(doc.variants ?? {})) {
-      if (Array.isArray(config.providers)) {
-        config.providers = config.providers.filter((p) => p.id !== id);
-      }
-    }
-    delete doc.host_paths?.providers?.[id];
+    dropProvider(doc, id);
     onChanged();
   }
 
@@ -235,7 +213,7 @@
     // The compatibility entry is AUTHORED data with no other editor in the UI;
     // re-keying an id must carry it, not reset it to local-build/unspecified.
     const carried = compatEntries()[oldId];
-    undeclare(oldId);
+    undeclareProvider(doc, oldId);
     declare(newId, kind, carried);
 
     for (const config of Object.values(doc.variants ?? {})) {
@@ -244,7 +222,7 @@
       }
     }
     renameHandles(doc, oldId, newId);
-    setExpected((ids) => ids.map((p) => (p === oldId ? newId : p)));
+    updateExpectedProviders(doc, (ids) => ids.map((p) => (p === oldId ? newId : p)));
 
     const hosts = doc.host_paths?.providers;
     if (hosts && hosts[oldId] !== undefined) {
@@ -576,9 +554,10 @@
   </div>
 </section>
 
-<ConfirmModal
-  open={removing !== null}
+<RemoveProviderModal
+  entries={removing?.entries ?? null}
   title={`Remove ${removing?.id ?? ""}?`}
+  lead={`These entries still name ${removing?.id ?? ""}:`}
   confirmLabel="Remove provider"
   onConfirm={() => {
     const id = removing?.id;
@@ -586,19 +565,4 @@
     if (id !== undefined) removeProvider(id);
   }}
   onCancel={() => (removing = null)}
->
-  <p>These entries still name <code>{removing?.id}</code>:</p>
-  <ul>
-    {#each removing?.entries ?? [] as entry (entry)}<li>{entry}</li>{/each}
-  </ul>
-  <p>
-    They stay in the project, because deleting one, such as a safe-state call, can change what a
-    stop does. The runtime can refuse to start while they name a missing provider.
-  </p>
-  <p>
-    To fix them, add a provider and give it the ID <code>{removing?.id}</code>. Or edit them in the
-    project's config files: save here first, which needs at least one provider in every variant, and
-    afterwards go to Home and open the project again. Saving from a page left open replaces your
-    edits.
-  </p>
-</ConfirmModal>
+/>

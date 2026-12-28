@@ -16,13 +16,14 @@
     type ProjectDocument,
     type ProviderSchemasResponse,
     type RuntimeStatus,
-    type UnknownRecord,
   } from "../lib/contracts";
   import ProfileForm from "../lib/ProfileForm.svelte";
   import ProfileView from "../lib/ProfileView.svelte";
   import RuntimeForm from "../lib/RuntimeForm.svelte";
+  import { dropProvider, entriesNaming } from "../lib/provider-handles";
   import ProviderList from "../lib/ProviderList.svelte";
   import ProviderSchemaImport from "../lib/ProviderSchemaImport.svelte";
+  import RemoveProviderModal from "../lib/RemoveProviderModal.svelte";
 
   let {
     projectName,
@@ -158,27 +159,44 @@
     markDirty();
   }
 
+  /** The variant removal waiting on an answer: the providers that go with it, and what names them. */
+  let removingVariant = $state<{ ids: string[]; entries: string[] } | null>(null);
+
+  /** The other variants. An entry in the automation variant goes with it. */
+  function otherVariants(doc: ProjectDocument): ProjectDocument["variants"] {
+    return Object.fromEntries(
+      Object.entries(doc.variants).filter(([name]) => name !== AUTOMATION_VARIANT),
+    );
+  }
+
+  /** Providers only the automation variant runs. They go with it. */
+  function automationOnlyProviders(doc: ProjectDocument): string[] {
+    const stillRun = new Set(
+      Object.values(otherVariants(doc)).flatMap((c) => (c.providers ?? []).map((p) => p.id)),
+    );
+    const ids = new Set((doc.variants[AUTOMATION_VARIANT]?.providers ?? []).map((p) => p.id));
+    return [...ids].filter((id) => !stillRun.has(id));
+  }
+
+  function askRemoveAutomationVariant(): void {
+    const doc = editable;
+    if (!doc) return;
+    const ids = automationOnlyProviders(doc);
+    const rest = { ...doc, variants: otherVariants(doc) };
+    const entries = ids.flatMap((id) => entriesNaming(rest, id));
+    if (entries.length > 0) removingVariant = { ids, entries };
+    else removeAutomationVariant();
+  }
+
   /** Remove it again: without this an automation variant is a one-way door. */
   function removeAutomationVariant(): void {
     const doc = editable;
     if (!doc || !doc.variants[AUTOMATION_VARIANT]) return;
     const behaviorRef = doc.variants[AUTOMATION_VARIANT]?.automation?.behavior_tree;
-    const removedIds = (doc.variants[AUTOMATION_VARIANT]?.providers ?? []).map((p) => p.id);
-    delete doc.variants[AUTOMATION_VARIANT];
     // A provider only this variant ran would stay declared with no variant
     // showing it, and the save would fail on fields no form offers (wb#554).
-    // Remove it the way ProviderList's removeProvider does.
-    const stillRun = new Set(
-      Object.values(doc.variants).flatMap((c) => (c.providers ?? []).map((p) => p.id)),
-    );
-    for (const id of removedIds) {
-      if (stillRun.has(id)) continue;
-      delete doc.profile.providers?.[id];
-      const compat = (doc.profile.compatibility as UnknownRecord | undefined)?.providers;
-      if (compat && typeof compat === "object") delete (compat as UnknownRecord)[id];
-      delete doc.providers?.[id];
-      delete doc.host_paths?.providers?.[id];
-    }
+    for (const id of automationOnlyProviders(doc)) dropProvider(doc, id);
+    delete doc.variants[AUTOMATION_VARIANT];
     // A launch.variant naming the removed variant would come back to life when
     // the variant is re-added, launching something nobody chose in
     // Commission. Unset it, which reads as manual. This is removal, not the
@@ -292,7 +310,7 @@
           {/each}
         </select>
         {#if editable.variants[AUTOMATION_VARIANT]}
-          <button type="button" class="btn-remove-provider" onclick={removeAutomationVariant}>
+          <button type="button" class="btn-remove-provider" onclick={askRemoveAutomationVariant}>
             ✕ Remove automation variant
           </button>
         {:else if showAutomationForm}
@@ -346,6 +364,18 @@
     </div>
   {/if}
 </section>
+
+<RemoveProviderModal
+  entries={removingVariant?.entries ?? null}
+  title="Remove the automation variant?"
+  lead={`This also removes ${removingVariant?.ids.join(", ") ?? ""}, which only this variant runs. These entries would still name what it removes:`}
+  confirmLabel="Remove variant"
+  onConfirm={() => {
+    removingVariant = null;
+    removeAutomationVariant();
+  }}
+  onCancel={() => (removingVariant = null)}
+/>
 
 <style>
   .variant-bar {

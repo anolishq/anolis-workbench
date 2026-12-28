@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
 
 import { AUTOMATION_VARIANT, MANUAL_VARIANT } from "../../src/lib/canonical";
@@ -643,6 +643,77 @@ describe("Compose.svelte — removing a variant removes the providers only it ra
     expect(Object.keys(doc.providers)).toEqual(["sim0"]);
     expect(Object.keys(doc.profile.providers)).toEqual(["sim0"]);
     expect(Object.keys(doc.host_paths?.providers ?? {})).toEqual(["sim0"]);
+  });
+
+  // pump0 and pump1 run only in the automation variant, whose own entry goes with it.
+  function docWithPump() {
+    const doc = withProvider(createProjectDocument("demo"), "sim0", "sim");
+    doc.variants[AUTOMATION_VARIANT] = {
+      automation: { enabled: true, behavior_tree: "../p/behaviors/main.xml" },
+      health: { excluded_signals: [{ device_handle: "pump0/m", signals: ["s"] }] },
+    };
+    withProvider(doc, "pump0", "sim", {}, { variant: AUTOMATION_VARIANT });
+    withProvider(doc, "pump1", "sim", {}, { variant: AUTOMATION_VARIANT });
+    doc.profile.validation = { expected_providers: ["sim0", "pump0"] };
+    return doc;
+  }
+
+  async function removeVariant(doc: ReturnType<typeof docWithPump>) {
+    const onDirty = vi.fn();
+    render(Compose, {
+      props: {
+        projectName: "demo",
+        system: doc,
+        providerSchemas: schemasResponseForPins(),
+        runtimeStatus: createRuntimeStatus(),
+        onDirty,
+        onSaved: vi.fn(),
+      },
+    });
+    await fireEvent.click(screen.getByRole("button", { name: /Remove automation variant/ }));
+    return onDirty;
+  }
+
+  it("asks nothing when no entry outside the variant names them (#1061)", async () => {
+    const doc = reactive(docWithPump());
+    await removeVariant(doc);
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(JSON.stringify(doc)).not.toContain("pump0");
+  });
+
+  it("lists the entries that would still name them, and asks first (#1061)", async () => {
+    const plain = docWithPump();
+    plain.profile.operator = {
+      readings: [
+        { signal: "sim0/m/s", label: "Sim" },
+        { signal: "pump0/m/s", label: "Pump" },
+      ],
+    };
+    const doc = reactive(plain);
+    const before = JSON.stringify(doc);
+    const onDirty = await removeVariant(doc);
+
+    const dialog = screen.getByRole("dialog", { name: "Remove the automation variant?" });
+    expect(dialog).toHaveTextContent("removes pump0, pump1, which only this variant runs");
+    expect(
+      within(dialog)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["profile: operator.readings[1].signal (pump0/m/s)"]);
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(JSON.stringify(doc)).toBe(before);
+    expect(onDirty).not.toHaveBeenCalled();
+
+    await fireEvent.click(screen.getByRole("button", { name: /Remove automation variant/ }));
+    await fireEvent.click(screen.getByRole("button", { name: "Remove variant" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(doc.variants[AUTOMATION_VARIANT]).toBeUndefined();
+    expect(Object.keys(doc.providers)).toEqual(["sim0"]);
+    expect(doc.profile.validation).toEqual({ expected_providers: ["sim0"] });
+    expect(doc.profile.operator?.readings?.[1].signal).toBe("pump0/m/s");
+    expect(onDirty).toHaveBeenCalled();
   });
 });
 
