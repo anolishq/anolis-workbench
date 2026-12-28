@@ -210,8 +210,39 @@ def _runtime_schema() -> dict[str, Any]:
     return _RUNTIME_SCHEMA_CACHE
 
 
+_RETIRED_TELEMETRY_KEYS = {
+    "influx_url": "url",
+    "influx_org": "org",
+    "influx_bucket": "bucket",
+    "influx_token": "token",
+    "batch_size": "batch_size",
+    "flush_interval_ms": "flush_interval_ms",
+}
+
+
+def retired_key_errors(doc: Any) -> list[str]:
+    """Each key the runtime no longer accepts, with the one to use. The
+    schema refuses them too, without naming the new key."""
+    if not isinstance(doc, dict):
+        return []
+    renames = []
+    automation = doc.get("automation")
+    if isinstance(automation, dict) and "behavior_tree_path" in automation:
+        renames.append(("automation.behavior_tree_path", "automation.behavior_tree"))
+    telemetry = doc.get("telemetry")
+    if isinstance(telemetry, dict):
+        renames.extend(
+            (f"telemetry.{old}", f"telemetry.influxdb.{new}")
+            for old, new in _RETIRED_TELEMETRY_KEYS.items()
+            if old in telemetry
+        )
+    return [f"{old} is no longer accepted; use {new}" for old, new in renames]
+
+
 def runtime_config_errors(doc: Any) -> list[str]:
     """Validate a runtime-config document against the vendored schema."""
+    if retired := retired_key_errors(doc):
+        return retired
     validator = jsonschema.Draft7Validator(_runtime_schema())
     return [
         f"{'.'.join(str(p) for p in err.path) or '$'}: {err.message}"

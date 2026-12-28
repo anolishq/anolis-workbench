@@ -238,7 +238,8 @@ def _validate_manifest_refs(
             label=f"runtime_profiles.{profile_name}",
         )
         runtime_payload = _load_yaml_mapping(runtime_path, package_root)
-        _refuse_retired_tree_key(runtime_payload)
+        if retired := canonical.retired_key_errors(runtime_payload):
+            raise PackageValidationError(retired[0])
         _validate_schema(runtime_validator, runtime_payload, runtime_path.relative_to(package_root).as_posix())
         runtime_provider_ids = _extract_runtime_provider_ids(runtime_payload)
         missing_in_manifest = sorted(runtime_provider_ids - manifest_provider_ids)
@@ -360,16 +361,6 @@ def _validate_runtime_provider_commands(runtime_payload: dict[str, Any]) -> None
                 f"runtime.providers[{idx}].command is not a canonical deploy token "
                 f"(../anolis-provider-<kind>/build/<preset>/anolis-provider-<kind>): {command!r}"
             )
-
-
-def _refuse_retired_tree_key(runtime_payload: dict[str, Any]) -> None:
-    """The runtime refuses the old key (anolishq/anolis#1102), and no export
-    ever wrote it. The schema refuses it too, without naming the new one."""
-    automation = runtime_payload.get("automation")
-    if isinstance(automation, dict) and "behavior_tree_path" in automation:
-        raise PackageValidationError(
-            "automation.behavior_tree_path is no longer accepted; use automation.behavior_tree"
-        )
 
 
 def _validate_runtime_behavior_path(

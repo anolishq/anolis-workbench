@@ -42,12 +42,16 @@ Upgrade notes:
   know and a key of another device type. 0.4.0's schema accepted all three.
   Compose cannot remove an unknown key: delete it in the provider's config
   file.
-- Saving a project checks it against anolis 0.20.0, which no longer accepts
-  names that older releases still took: `automation.behavior_tree_path` (use
+- Projects are checked against anolis 0.20.0, which no longer accepts names
+  that older releases still took: `automation.behavior_tree_path` (use
   `automation.behavior_tree`), flat telemetry keys such as
   `telemetry.influx_url` (use `telemetry.influxdb.*`), and
-  `operator.experiment` in a machine profile (use `operator.run`). Rename
-  them in the project's files. Read the anolis 0.19.0 and 0.20.0 upgrade notes
+  `operator.experiment` in a machine profile (use `operator.run`). A project
+  with one of them cannot be saved, launched or restarted here, also when it
+  pins an older runtime, and one with `operator.experiment` cannot be imported
+  or deployed. The message names the new key: rename it in the project's
+  files. The project of the installed machine is still shown when it uses
+  `operator.experiment`. Read the anolis 0.19.0 and 0.20.0 upgrade notes
   before deploying either version to a machine.
 
 ### Added
@@ -103,6 +107,8 @@ Upgrade notes:
 
 ### Fixed
 
+- The project of the installed machine stays in the workbench when a new copy
+  of it is refused at startup. The old copy was deleted first.
 - Compose no longer adds part of an optional section of a provider's config to
   a new provider. It added every default it found, also where the section
   needs a value that has none, so the project could not be saved. An
