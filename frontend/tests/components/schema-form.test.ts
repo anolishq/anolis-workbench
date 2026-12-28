@@ -49,6 +49,22 @@ describe("SchemaForm.svelte (bread envelope)", () => {
     expect(screen.getByDisplayValue("mock://bus")).toBeInTheDocument();
   });
 
+  it("keeps a required section and a required list when they are emptied", async () => {
+    const config = reactive({
+      hardware: { bus_path: "mock://bus" },
+      discovery: { mode: "manual", addresses: ["0x0A"] },
+      devices: [],
+    }) as UnknownRecord;
+    render(SchemaForm, { props: { schema: breadSchema, value: config, onChanged: vi.fn() } });
+
+    await fireEvent.input(screen.getByDisplayValue("mock://bus"), { target: { value: "" } });
+    expect(config.hardware).toEqual({});
+    const addresses = screen.getByText("Manual addresses").closest(".schema-array") as HTMLElement;
+    await fireEvent.click(within(addresses).getByRole("button", { name: "✕" }));
+    expect(config.discovery).toEqual({ mode: "manual", addresses: [] });
+    expect(screen.queryByRole("button", { name: /^Remove (Hardware|Discovery)/ })).toBeNull();
+  });
+
   it("adds no note of its own to a bus path; the schema's placeholder carries the hint", () => {
     for (const busPath of ["mock://bus", "/dev/i2c-1"]) {
       const config = breadConfig();
@@ -252,6 +268,52 @@ describe("SchemaForm.svelte (sim envelope)", () => {
     expect(config).not.toHaveProperty("faults");
   });
 
+  it("asks for nothing in a section that is not in use", () => {
+    const config = reactive({ devices: [], simulation: { mode: "inert" } });
+    render(SchemaForm, { props: { schema: simSchema, value: config, onChanged: vi.fn() } });
+
+    const faults = within(sectionOf("Fault injection"));
+    expect(faults.queryByText(/^Required/)).not.toBeInTheDocument();
+    expect(faults.queryByTitle("Required")).not.toBeInTheDocument();
+    expect(faults.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
+  });
+
+  it("takes a half-filled optional section out with Remove, and leaves its inputs usable", async () => {
+    const config = reactive({ devices: [], simulation: { mode: "inert" } }) as UnknownRecord;
+    render(SchemaForm, { props: { schema: simSchema, value: config, onChanged: vi.fn() } });
+
+    const dropped = within(sectionOf("Dropped responses"));
+    await fireEvent.click(dropped.getByRole("button", { name: "Add to Request kinds" }));
+    await fireEvent.click(dropped.getByRole("button", { name: "✕" }));
+    expect(config.faults).toEqual({ dropped_responses: { kinds: [] } });
+    await fireEvent.click(dropped.getByRole("button", { name: "Remove Dropped responses" }));
+    expect(config).not.toHaveProperty("faults");
+
+    const wedged = within(sectionOf("Wedged handler"));
+    const operation = wedged.getByRole("combobox");
+    await fireEvent.change(operation, { target: { value: "read" } });
+    expect(config.faults).toEqual({ wedged_handler: { operation: "read" } });
+    await fireEvent.click(wedged.getByRole("button", { name: "Remove Wedged handler" }));
+    expect(config).not.toHaveProperty("faults");
+    expect(operation).toHaveValue("");
+
+    await fireEvent.change(operation, { target: { value: "call" } });
+    expect(config.faults).toEqual({ wedged_handler: { operation: "call" } });
+  });
+
+  it("removes a section loaded from a file, not its sibling", async () => {
+    const config = reactive({
+      devices: [],
+      simulation: { mode: "inert" },
+      faults: { slow_device: { latency_ms: 5 }, wedged_handler: { device: "tempctl0" } },
+    }) as UnknownRecord;
+    render(SchemaForm, { props: { schema: simSchema, value: config, onChanged: vi.fn() } });
+
+    await fireEvent.click(screen.getByRole("button", { name: "Remove Wedged handler" }));
+    expect(config.faults).toEqual({ slow_device: { latency_ms: 5 } });
+    expect(within(sectionOf("Wedged handler")).getAllByRole("textbox")[0]).toHaveValue("");
+  });
+
   it("stores a number list's entries as numbers, and drops the list with its last entry", async () => {
     const device: UnknownRecord = { id: "tempctl0", type: "tempctl" };
     const config = reactive({ devices: [device], simulation: { mode: "inert" } });
@@ -265,10 +327,16 @@ describe("SchemaForm.svelte (sim envelope)", () => {
     await fireEvent.change(list().getAllByRole("textbox")[0], { target: { value: "10" } });
     await fireEvent.change(list().getAllByRole("textbox")[1], { target: { value: "50.5" } });
     expect(config.devices[0].temp_range).toEqual([10, 50.5]);
+    await fireEvent.change(list().getAllByRole("textbox")[1], { target: { value: "1e999" } });
+    expect(list().getByText("Must be a number")).toBeInTheDocument();
 
     await fireEvent.click(list().getAllByRole("button", { name: "✕" })[1]);
     await fireEvent.click(list().getAllByRole("button", { name: "✕" })[0]);
     expect(config.devices[0]).not.toHaveProperty("temp_range");
+
+    // The device list may be empty, so it stays.
+    await fireEvent.click(screen.getByRole("button", { name: "✕" }));
+    expect(config.devices).toEqual([]);
   });
 
   it("switching simulation mode to inert prunes tick_rate_hz", async () => {

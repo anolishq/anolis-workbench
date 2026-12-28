@@ -96,6 +96,19 @@
     onChanged();
   }
 
+  // An optional section that is not in the document asks for nothing: its
+  // required fields are required only once it is there.
+  const present = $derived(isObject && asObject(parent[key]) !== null);
+  const inUse = $derived(required || present);
+  // A section with a derived field (the provider's name) is the caller's.
+  const removable = $derived(present && !required && Object.keys(childDerived).length === 0);
+
+  function removeSection(): void {
+    delete parent[key];
+    for (const childKey of Object.keys(draft)) delete draft[childKey];
+    onChanged();
+  }
+
   function inputTarget(event: Event): HTMLInputElement {
     return event.currentTarget as HTMLInputElement;
   }
@@ -143,6 +156,16 @@
 {:else if isObject && childProperties.length > 0}
   <fieldset class="schema-object">
     <legend>{label}</legend>
+    {#if removable}
+      <button
+        type="button"
+        class="btn-small"
+        aria-label={`Remove ${label}`}
+        onclick={removeSection}
+      >
+        Remove
+      </button>
+    {/if}
     {#if description}<span class="field-note">{description}</span>{/if}
     {#if childRecord && childConditionals}
       {#each childProperties as [childKey, childSchema] (childKey)}
@@ -150,7 +173,7 @@
           <SchemaFieldSelf
             schema={childSchema}
             key={childKey}
-            required={childConditionals.required.has(childKey)}
+            required={inUse && childConditionals.required.has(childKey)}
             requiredReason={childConditionals.reasons.get(childKey) ?? null}
             parent={childRecord}
             onChanged={childChanged}

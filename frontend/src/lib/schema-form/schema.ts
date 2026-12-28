@@ -312,7 +312,7 @@ export function validateField(
     }
     case "number": {
       const n = typeof value === "number" ? value : Number(value);
-      if (Number.isNaN(n)) return "Must be a number";
+      if (!Number.isFinite(n)) return "Must be a number";
       if (control.integer && !Number.isInteger(n)) return "Must be an integer";
       if (control.min !== undefined && n < control.min) return `Must be >= ${control.min}`;
       if (control.max !== undefined && n > control.max) return `Must be <= ${control.max}`;

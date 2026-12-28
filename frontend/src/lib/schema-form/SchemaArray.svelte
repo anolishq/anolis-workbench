@@ -141,7 +141,7 @@
       list[index] = parsed !== null ? parsed : text;
     } else if (items && text !== "" && fieldControl(items).control === "number") {
       const n = Number(text);
-      list[index] = Number.isNaN(n) ? text : n;
+      list[index] = Number.isFinite(n) ? n : text;
     } else {
       list[index] = text;
     }
