@@ -347,6 +347,112 @@ describe("ProviderList.svelte", () => {
     }
   });
 
+  describe("handles elsewhere that name the provider (#1059)", () => {
+    function docWithHook(): ProjectDocument {
+      const doc = docWithSim();
+      doc.variants[MANUAL_VARIANT].safety = {
+        safe_state: { hooks: [{ device_handle: "sim0/motorctl0", function_name: "stop" }] },
+      };
+      return doc;
+    }
+    const hooks = (doc: ProjectDocument) =>
+      doc.variants[MANUAL_VARIANT].safety?.safe_state?.hooks?.map((h) => h.device_handle);
+    const show = (doc: ProjectDocument) =>
+      render(ProviderList, {
+        props: { doc, providerSchemas: schemasResponse(), onChanged: vi.fn() },
+      });
+
+    it("rename moves them with the provider", async () => {
+      const doc = docWithHook();
+      show(doc);
+      await fireEvent.blur(screen.getByTitle("Provider ID"), { target: { value: "rig0" } });
+      expect(hooks(doc)).toEqual(["rig0/motorctl0"]);
+    });
+
+    it("remove lists them first, and cancelling removes nothing", async () => {
+      const doc = docWithHook();
+      show(doc);
+      await fireEvent.click(screen.getByRole("button", { name: "✕ Remove" }));
+      const dialog = screen.getByRole("dialog", { name: "Remove sim0?" });
+      expect(
+        within(dialog).getByText(
+          "manual: safety.safe_state.hooks[0].device_handle (sim0/motorctl0)",
+        ),
+      ).toBeInTheDocument();
+      await fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(doc.providers.sim0).toBeDefined();
+    });
+
+    it("remove, once confirmed, leaves them as they are", async () => {
+      const doc = docWithHook();
+      show(doc);
+      await fireEvent.click(screen.getByRole("button", { name: "✕ Remove" }));
+      await fireEvent.click(screen.getByRole("button", { name: "Remove provider" }));
+      expect(doc.providers.sim0).toBeUndefined();
+      expect(hooks(doc)).toEqual(["sim0/motorctl0"]);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("remove lists an entry in another variant or the operator panel", async () => {
+      const doc = docWithSim();
+      doc.variants[AUTOMATION_VARIANT] = {
+        health: { excluded_signals: [{ device_handle: "sim0/d", signals: ["s"] }] },
+      };
+      doc.profile.operator = { readings: [{ signal: "sim0/d/s", label: "S" }] };
+      show(doc);
+      await fireEvent.click(screen.getByRole("button", { name: "✕ Remove" }));
+      const items = within(screen.getByRole("dialog")).getAllByRole("listitem");
+      expect(items.map((li) => li.textContent)).toEqual([
+        "automation: health.excluded_signals[0].device_handle (sim0/d)",
+        "profile: operator.readings[0].signal (sim0/d/s)",
+      ]);
+    });
+
+    // The schema wants the list unique and non-empty, or the save is refused.
+    it("keeps the profile's expected provider IDs in step", async () => {
+      const doc = docWithSim();
+      doc.profile.validation = { expected_providers: ["rig0", "sim0"] };
+      show(doc);
+      await fireEvent.blur(screen.getByTitle("Provider ID"), { target: { value: "rig0" } });
+      expect(doc.profile.validation).toEqual({ expected_providers: ["rig0"] });
+      await fireEvent.click(screen.getByRole("button", { name: "✕ Remove" }));
+      expect(doc.profile.validation).toEqual({});
+    });
+
+    it("leaves the other expected provider IDs alone", async () => {
+      const doc = docWithSim();
+      doc.profile.validation = { expected_providers: ["aux0", "sim0"] };
+      show(doc);
+      await fireEvent.click(screen.getByRole("button", { name: "✕ Remove" }));
+      expect(doc.profile.validation).toEqual({ expected_providers: ["aux0"] });
+    });
+
+    it("names a behaviour tree two variants share once", () => {
+      const doc = docWithSim();
+      const automation = { enabled: true, behavior_tree: "../p/behaviors/main.xml" };
+      doc.variants[AUTOMATION_VARIANT] = { automation };
+      doc.variants.full = { automation };
+      show(doc);
+      const text = screen.getByTestId("tree-handles-note").textContent ?? "";
+      expect(text.match(/main\.xml/g)).toHaveLength(1);
+    });
+
+    it.each([true, false])("names the behaviour tree when automation is %s", (enabled) => {
+      const doc = docWithSim();
+      doc.variants[AUTOMATION_VARIANT] = {
+        automation: {
+          enabled,
+          behavior_tree: "../anolis-projects/projects/demo/behaviors/main.xml",
+        },
+      };
+      show(doc);
+      const note = screen.queryByTestId("tree-handles-note");
+      if (enabled) expect(note).toHaveTextContent("main.xml");
+      else expect(note).not.toBeInTheDocument();
+    });
+  });
+
   it("warns when a provider runs a kind the profile does not pin", () => {
     const doc = createProjectDocument("demo");
     withProvider(doc, "sim0", "sim", { provider: { name: "sim0" } });
