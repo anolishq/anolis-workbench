@@ -62,7 +62,7 @@ describe("SchemaForm.svelte (bread envelope)", () => {
     const addresses = screen.getByText("Manual addresses").closest(".schema-array") as HTMLElement;
     await fireEvent.click(within(addresses).getByRole("button", { name: "✕" }));
     expect(config.discovery).toEqual({ mode: "manual", addresses: [] });
-    expect(screen.queryByRole("button", { name: /^Remove (Hardware|Discovery)/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Remove (hardware|discovery)$/ })).toBeNull();
   });
 
   it("adds no note of its own to a bus path; the schema's placeholder carries the hint", () => {
@@ -290,15 +290,38 @@ describe("SchemaForm.svelte (sim envelope)", () => {
     expect(config).not.toHaveProperty("faults");
 
     const wedged = within(sectionOf("Wedged handler"));
-    const operation = wedged.getByRole("combobox");
-    await fireEvent.change(operation, { target: { value: "read" } });
+    const operation = () => wedged.getByRole("combobox");
+    await fireEvent.change(operation(), { target: { value: "read" } });
     expect(config.faults).toEqual({ wedged_handler: { operation: "read" } });
     await fireEvent.click(wedged.getByRole("button", { name: "Remove Wedged handler" }));
     expect(config).not.toHaveProperty("faults");
-    expect(operation).toHaveValue("");
+    expect(operation()).toHaveValue("");
 
-    await fireEvent.change(operation, { target: { value: "call" } });
+    await fireEvent.change(operation(), { target: { value: "call" } });
     expect(config.faults).toEqual({ wedged_handler: { operation: "call" } });
+  });
+
+  it.each([
+    ["none loaded", undefined],
+    ["one loaded", { slow_device: { latency_ms: 5 } }],
+  ])("removing the parent section forgets what its parts held (%s)", async (_, faults) => {
+    const config = reactive({ devices: [], simulation: { mode: "inert" } }) as UnknownRecord;
+    if (faults) config.faults = faults;
+    render(SchemaForm, { props: { schema: simSchema, value: config, onChanged: vi.fn() } });
+
+    const wedged = () => within(sectionOf("Wedged handler"));
+    await fireEvent.input(wedged().getAllByRole("textbox")[0], { target: { value: "a" } });
+    await fireEvent.change(wedged().getByRole("combobox"), { target: { value: "read" } });
+    expect(config.faults).toMatchObject({ wedged_handler: { device: "a", operation: "read" } });
+
+    await fireEvent.click(screen.getByRole("button", { name: "Remove Fault injection" }));
+    expect(config).not.toHaveProperty("faults");
+    expect(wedged().getAllByRole("textbox")[0]).toHaveValue("");
+    expect(wedged().getByRole("combobox")).toHaveValue("");
+
+    const hold = wedged().getAllByRole("spinbutton")[1];
+    await fireEvent.change(hold, { target: { value: "100" } });
+    expect(config.faults).toEqual({ wedged_handler: { hold_ms: 100 } });
   });
 
   it("removes a section loaded from a file, not its sibling", async () => {

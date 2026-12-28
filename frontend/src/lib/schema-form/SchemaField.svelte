@@ -103,9 +103,14 @@
   // A section with a derived field (the provider's name) is the caller's.
   const removable = $derived(present && !required && Object.keys(childDerived).length === 0);
 
+  // Counts removals: the fields are built anew after one, since each nested
+  // section holds a draft of its own that would keep what was typed.
+  let removals = $state(0);
+
   function removeSection(): void {
     delete parent[key];
     for (const childKey of Object.keys(draft)) delete draft[childKey];
+    removals += 1;
     onChanged();
   }
 
@@ -167,22 +172,24 @@
       </button>
     {/if}
     {#if description}<span class="field-note">{description}</span>{/if}
-    {#if childRecord && childConditionals}
-      {#each childProperties as [childKey, childSchema] (childKey)}
-        {#if !childConditionals.forbidden.has(childKey)}
-          <SchemaFieldSelf
-            schema={childSchema}
-            key={childKey}
-            required={inUse && childConditionals.required.has(childKey)}
-            requiredReason={childConditionals.reasons.get(childKey) ?? null}
-            parent={childRecord}
-            onChanged={childChanged}
-            {i2cImport}
-            derivedFields={childDerived}
-          />
-        {/if}
-      {/each}
-    {/if}
+    {#key removals}
+      {#if childRecord && childConditionals}
+        {#each childProperties as [childKey, childSchema] (childKey)}
+          {#if !childConditionals.forbidden.has(childKey)}
+            <SchemaFieldSelf
+              schema={childSchema}
+              key={childKey}
+              required={inUse && childConditionals.required.has(childKey)}
+              requiredReason={childConditionals.reasons.get(childKey) ?? null}
+              parent={childRecord}
+              onChanged={childChanged}
+              {i2cImport}
+              derivedFields={childDerived}
+            />
+          {/if}
+        {/each}
+      {/if}
+    {/key}
   </fieldset>
 {:else if isObject}
   <!-- Nothing to author: every declared property is const. -->
