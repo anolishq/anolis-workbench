@@ -597,7 +597,8 @@
   </p>
   <p>
     To fix them, add a provider and give it the ID <code>{removing?.id}</code>. Or edit them in the
-    project's config files: save here first, which needs at least one provider, and afterwards go to
-    Home and open the project again. Saving from a page left open replaces your edits.
+    project's config files: save here first, which needs at least one provider in every variant, and
+    afterwards go to Home and open the project again. Saving from a page left open replaces your
+    edits.
   </p>
 </ConfirmModal>
