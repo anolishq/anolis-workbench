@@ -238,6 +238,7 @@ def _validate_manifest_refs(
             label=f"runtime_profiles.{profile_name}",
         )
         runtime_payload = _load_yaml_mapping(runtime_path, package_root)
+        _refuse_retired_tree_key(runtime_payload)
         _validate_schema(runtime_validator, runtime_payload, runtime_path.relative_to(package_root).as_posix())
         runtime_provider_ids = _extract_runtime_provider_ids(runtime_payload)
         missing_in_manifest = sorted(runtime_provider_ids - manifest_provider_ids)
@@ -361,18 +362,22 @@ def _validate_runtime_provider_commands(runtime_payload: dict[str, Any]) -> None
             )
 
 
+def _refuse_retired_tree_key(runtime_payload: dict[str, Any]) -> None:
+    """The runtime refuses the old key (anolishq/anolis#1102), and no export
+    ever wrote it. The schema refuses it too, without naming the new one."""
+    automation = runtime_payload.get("automation")
+    if isinstance(automation, dict) and "behavior_tree_path" in automation:
+        raise PackageValidationError(
+            "automation.behavior_tree_path is no longer accepted; use automation.behavior_tree"
+        )
+
+
 def _validate_runtime_behavior_path(
     *, package_root: pathlib.Path, runtime_path: pathlib.Path, runtime_payload: dict[str, Any]
 ) -> None:
     automation = runtime_payload.get("automation")
     if not isinstance(automation, dict):
         return
-    if "behavior_tree_path" in automation:
-        # The runtime refuses the old key (anolishq/anolis#1102), and no
-        # export ever wrote it.
-        raise PackageValidationError(
-            "automation.behavior_tree_path is no longer accepted; use automation.behavior_tree"
-        )
     behavior_rel = automation.get("behavior_tree")
     if not isinstance(behavior_rel, str) or behavior_rel.strip() == "":
         return

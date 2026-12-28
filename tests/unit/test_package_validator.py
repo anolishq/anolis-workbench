@@ -318,8 +318,8 @@ def test_the_retired_behavior_tree_path_key_fails_validation(
     make_project, tmp_path: pathlib.Path, beside: bool
 ) -> None:
     """The runtime refuses automation.behavior_tree_path (anolishq/anolis#1102),
-    so a package carrying it would not start; the vendored schema still allows
-    it until its next sync."""
+    so a package carrying it would not start. The message names the new key,
+    which the schema's own error does not."""
     extract = _export_with_tree(make_project, tmp_path)
     runtime_path = extract / "runtime" / "anolis-runtime.yaml"
     runtime = yaml.safe_load(runtime_path.read_text(encoding="utf-8"))

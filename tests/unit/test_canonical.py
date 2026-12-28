@@ -251,7 +251,7 @@ def test_vendored_profile_schema_knows_start_require() -> None:
         providers={"bread0": canonical.provider_config_relpath("bread", "bread0")},
     )
     require = {"signal": "bread0/dcmt0/motor1_brake", "equals": False, "message": "Release the brake"}
-    profile["operator"] = {"experiment": {"start": {"mode": "AUTO", "require": [require]}}}
+    profile["operator"] = {"run": {"start": {"mode": "AUTO", "require": [require]}}}
     assert machine_profile.schema_errors(profile) == []
 
     del require["message"]

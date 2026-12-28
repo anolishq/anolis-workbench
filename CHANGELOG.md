@@ -42,6 +42,13 @@ Upgrade notes:
   know and a key of another device type. 0.4.0's schema accepted all three.
   Compose cannot remove an unknown key: delete it in the provider's config
   file.
+- Saving a project checks it against anolis 0.20.0, which no longer accepts
+  names that older releases still took: `automation.behavior_tree_path` (use
+  `automation.behavior_tree`), flat telemetry keys such as
+  `telemetry.influx_url` (use `telemetry.influxdb.*`), and
+  `operator.experiment` in a machine profile (use `operator.run`). Rename
+  them in the project's files. Read the anolis 0.19.0 and 0.20.0 upgrade notes
+  before deploying either version to a machine.
 
 ### Added
 
@@ -60,6 +67,8 @@ Upgrade notes:
 
 ### Changed
 
+- The contracts and schemas are those of anolis 0.20.0, and the
+  sim-quickstart template pins it.
 - **Breaking:** an exported package's `runtime/anolis-runtime.yaml` names
   its behaviour tree as `behaviors/<file>.xml`, relative to itself, as the
   runtime resolves a relative tree path. It used to write
