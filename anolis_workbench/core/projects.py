@@ -630,12 +630,17 @@ def import_uploaded_project(folder: object, files: object, name: str | None = No
 
 
 def _import_verbatim(
-    source: pathlib.Path, name: str, extra_meta: dict, profile_dir_name: str | None = None
+    source: pathlib.Path,
+    name: str,
+    extra_meta: dict,
+    profile_dir_name: str | None = None,
+    *,
+    installed: bool = False,
 ) -> tuple[dict, list[str]]:
     """Copy a validated machine-profile directory into project `name`, which
     must not exist yet; `extra_meta` is added to the sidecar's meta.
     `profile_dir_name`, the deploy directory's name, defaults to the source
-    directory's."""
+    directory's. `installed` is a sync of the installed machine's project."""
     profile_dir_name = profile_dir_name or source.name
     # Path import, browser upload and installed-project sync all come here.
     if machine_profile.is_legacy_system_dir(source):
@@ -645,7 +650,7 @@ def _import_verbatim(
                 "format this workbench no longer reads. " + machine_profile.LEGACY_SYSTEM_SOURCE_ADVICE
             ]
         )
-    report = machine_profile.validate_project_dir(source, profile_dir_name)
+    report = machine_profile.validate_project_dir(source, profile_dir_name, installed=installed)
     if not report.ok:
         raise ImportValidationError(report.errors)
 
@@ -709,8 +714,10 @@ def sync_installed_project(source: pathlib.Path, name: str, prefix: pathlib.Path
     if pdir.exists():
         if installed_from(name) is None:
             raise ValueError(f"Project '{name}' already exists and is not the installed project")
+        # Before the new copy is checked: with the old one kept, Operate would
+        # give a live machine the controls of a profile it no longer runs.
         paths_module.rmtree_within(pdir, SYSTEMS_ROOT)
-    return _import_verbatim(source, name, {"installed_from": str(prefix)})
+    return _import_verbatim(source, name, {"installed_from": str(prefix)}, installed=True)
 
 
 @_serialized

@@ -190,8 +190,29 @@ def _load_profile_schema() -> dict[str, Any]:
     return _PROFILE_SCHEMA_CACHE
 
 
+def _run_block_renamed(profile: dict[str, Any]) -> dict[str, Any]:
+    """`profile` with operator.experiment, the old name of operator.run, under
+    its new name. A machine installed with an older runtime still has it."""
+    operator = profile.get("operator")
+    if not isinstance(operator, dict) or "experiment" not in operator or "run" in operator:
+        return profile
+    renamed = {"run" if key == "experiment" else key: value for key, value in operator.items()}
+    return {**profile, "operator": renamed}
+
+
+def retired_key_errors(profile: dict[str, Any]) -> list[str]:
+    """The profile key anolis no longer accepts, with the one to use. The
+    schema refuses it too, without naming the new key."""
+    operator = profile.get("operator")
+    if isinstance(operator, dict) and "experiment" in operator:
+        return ["operator.experiment is no longer accepted; use operator.run"]
+    return []
+
+
 def schema_errors(profile: dict[str, Any]) -> list[str]:
     """Validate a parsed profile against the vendored machine-profile schema."""
+    if retired := retired_key_errors(profile):
+        return retired
     validator = jsonschema.Draft7Validator(_load_profile_schema())
     errors = sorted(validator.iter_errors(profile), key=lambda e: list(e.path))
     return [f"{'.'.join(str(p) for p in e.path) or '$'}: {e.message}" for e in errors]
@@ -295,9 +316,11 @@ def derive_kinds(profile: dict[str, Any], source_dir: Path) -> dict[str, str | N
     return result
 
 
-def validate_project_dir(source_dir: Path, profile_dir_name: str) -> ImportReport:
+def validate_project_dir(source_dir: Path, profile_dir_name: str, *, installed: bool = False) -> ImportReport:
     """The #226 import validation matrix: hard-fails as errors, the rest as
-    warnings (install.sh remains the authoritative gate at deploy time)."""
+    warnings (install.sh remains the authoritative gate at deploy time).
+    `installed` is for the project this machine already runs, which may use
+    names its own runtime takes and the vendored schema no longer does."""
     report = ImportReport()
     source_dir = source_dir.resolve()
 
@@ -311,7 +334,7 @@ def validate_project_dir(source_dir: Path, profile_dir_name: str) -> ImportRepor
         return report
     report.profile = profile
 
-    report.errors.extend(schema_errors(profile))
+    report.errors.extend(schema_errors(_run_block_renamed(profile) if installed else profile))
     if report.errors:
         return report
 

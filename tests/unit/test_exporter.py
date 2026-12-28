@@ -305,6 +305,15 @@ def test_export_refuses_the_retired_behavior_tree_path_key(project_dir: pathlib.
     assert not out.exists()
 
 
+def test_export_refuses_a_flat_telemetry_key(project_dir: pathlib.Path, tmp_path: pathlib.Path) -> None:
+    """anolis-validate refuses it, so export may not write it."""
+    _patch_variant(
+        project_dir, canonical.MANUAL_VARIANT, telemetry={"enabled": True, "influx_url": "http://127.0.0.1:8086"}
+    )
+    with pytest.raises(exporter.ExportError, match=r"use telemetry\.influxdb\.url$"):
+        exporter.build_package(project_dir=project_dir, out_path=tmp_path / "out.anpkg")
+
+
 def test_secret_leak_raises_export_error() -> None:
     with pytest.raises(exporter.ExportError, match="Secret-like token value leaked"):
         exporter._assert_no_secret_leak(

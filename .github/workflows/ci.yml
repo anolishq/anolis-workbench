@@ -313,7 +313,7 @@ jobs:
   version-sync:
     needs: [changes]
     if: needs.changes.outputs.code == 'true'
-    uses: anolishq/.github/.github/workflows/version-sync.yml@d6a4ef6b37d19bf0b2a3e23db505014ed21b74f1 # v3
+    uses: anolishq/.github/.github/workflows/version-sync.yml@940f42859d1c3b4ad485cf620f63e197a18d5228 # v3
     with:
       python-version: '3.12'
       working-directory: '.'

@@ -313,13 +313,26 @@ def test_a_stored_package_naming_its_tree_from_the_package_root_still_validates(
     package_validator.validate_package(extract)
 
 
+def test_the_retired_operator_experiment_key_fails_validation_naming_the_new_one(
+    make_project, tmp_path: pathlib.Path
+) -> None:
+    extract = _export_with_tree(make_project, tmp_path)
+    profile_path = extract / "machine-profile.yaml"
+    profile = yaml.safe_load(profile_path.read_text(encoding="utf-8"))
+    profile["operator"] = {"experiment": {"label": "Run"}}
+    profile_path.write_text(yaml.safe_dump(profile, sort_keys=False), encoding="utf-8")
+    _recompute_checksums(extract)
+    with pytest.raises(package_validator.PackageValidationError, match=r"use operator\.run$"):
+        package_validator.validate_package(extract)
+
+
 @pytest.mark.parametrize("beside", [False, True], ids=["alone", "beside-behavior-tree"])
 def test_the_retired_behavior_tree_path_key_fails_validation(
     make_project, tmp_path: pathlib.Path, beside: bool
 ) -> None:
     """The runtime refuses automation.behavior_tree_path (anolishq/anolis#1102),
-    so a package carrying it would not start; the vendored schema still allows
-    it until its next sync."""
+    so a package carrying it would not start. The message names the new key,
+    which the schema's own error does not."""
     extract = _export_with_tree(make_project, tmp_path)
     runtime_path = extract / "runtime" / "anolis-runtime.yaml"
     runtime = yaml.safe_load(runtime_path.read_text(encoding="utf-8"))

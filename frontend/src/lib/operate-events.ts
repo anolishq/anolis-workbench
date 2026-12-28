@@ -22,7 +22,6 @@ export function formatValue(v: unknown): string {
 
 export const DEFAULT_SSE_EVENT_TYPES = [
   "state_update",
-  "quality_change",
   "mode_change",
   "parameter_change",
   "automation_fault",
@@ -108,9 +107,6 @@ export function describeEvent(eventType: string, payload: UnknownRecord | null):
   if (eventType === "state_update") {
     const value = payload.value === undefined ? "" : ` = ${formatValue(payload.value)}`;
     return `${payload.provider_id ?? "provider"}/${payload.device_id ?? "device"} ${payload.signal_id ?? "signal"}${value}`;
-  }
-  if (eventType === "quality_change") {
-    return `${payload.provider_id ?? "provider"}/${payload.device_id ?? "device"} ${payload.signal_id ?? "signal"} -> ${payload.new_quality ?? "UNKNOWN"}`;
   }
   return JSON.stringify(payload);
 }

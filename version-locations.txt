@@ -8,3 +8,9 @@ frontend/package-lock.json:"name": "anolis-workbench-ui",\n\s+"version": "([0-9]
 desktop/src-tauri/tauri.conf.json:"version": "([0-9]+\.[0-9]+\.[0-9]+)"
 desktop/src-tauri/Cargo.toml:^version = "([0-9]+\.[0-9]+\.[0-9]+)"
 desktop/src-tauri/Cargo.lock:name = "anolis-workbench-desktop"\nversion = "([0-9]+\.[0-9]+\.[0-9]+)"
+
+# Copied unchanged from anolis releases; their deprecation markers follow
+# versions of anolis, not of the workbench.
+# vendored: contracts/runtime-http.openapi.v0.yaml
+# vendored: anolis_workbench/schemas/machine-profile.schema.json
+# vendored: anolis_workbench/schemas/runtime-config.schema.json

@@ -17,6 +17,7 @@ import shutil
 from typing import Any
 
 import pytest
+import yaml
 
 from anolis_workbench.core import installed_project, launcher, projects
 from anolis_workbench.server.routes import operate
@@ -181,6 +182,42 @@ def test_an_install_while_running_is_synced_at_the_next_request(prefix: pathlib.
     installed_project.sync_if_changed(prefix)
 
     assert (projects.project_dir(PROFILE) / variant).read_text(encoding="utf-8") == upgraded
+
+
+def _edit_installed_profile(prefix: pathlib.Path, edit: Any) -> None:
+    path = prefix / "projects" / PROFILE / "machine-profile.yaml"
+    profile = yaml.safe_load(path.read_text(encoding="utf-8"))
+    edit(profile)
+    path.write_text(yaml.safe_dump(profile, sort_keys=False), encoding="utf-8")
+
+
+def test_a_machine_installed_with_the_old_run_name_keeps_its_project(prefix: pathlib.Path) -> None:
+    """operator.experiment is operator.run's name in anolis 0.7.0 and 0.8.0.
+    The machine's own runtime takes it; the vendored schema no longer does."""
+    run = {"label": "Run", "start": {"mode": "AUTO"}}
+    _edit_installed_profile(prefix, lambda profile: profile.update(operator={"experiment": run}))
+
+    assert installed_project.sync(prefix) == PROFILE
+    assert installed_project.sync(prefix) == PROFILE  # and at the next start
+    assert projects.get_project(PROFILE)["profile"]["operator"] == {"experiment": run}
+
+    # Only the name is forgiven.
+    _edit_installed_profile(prefix, lambda profile: profile["operator"]["experiment"].update(nonsense=1))
+    with pytest.raises(projects.ImportValidationError):
+        projects.sync_installed_project(prefix / "projects" / PROFILE, PROFILE, prefix)
+
+
+def test_a_refused_sync_leaves_no_outdated_copy_and_logs_why(
+    prefix: pathlib.Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Operate would give the live machine the old profile's controls."""
+    installed_project.sync(prefix)
+    _edit_installed_profile(prefix, lambda profile: profile.update(machine_id=7))
+
+    assert installed_project.sync(prefix) is None
+
+    assert not projects.project_dir(PROFILE).exists()
+    assert "machine_id: 7 is not of type 'string'" in caplog.text
 
 
 def test_a_first_install_while_running_is_imported(prefix: pathlib.Path) -> None:

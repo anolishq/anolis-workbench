@@ -14,6 +14,7 @@ import os
 import pathlib
 import re
 
+import jsonschema
 import pytest
 import yaml
 
@@ -251,11 +252,58 @@ def test_vendored_profile_schema_knows_start_require() -> None:
         providers={"bread0": canonical.provider_config_relpath("bread", "bread0")},
     )
     require = {"signal": "bread0/dcmt0/motor1_brake", "equals": False, "message": "Release the brake"}
-    profile["operator"] = {"experiment": {"start": {"mode": "AUTO", "require": [require]}}}
+    profile["operator"] = {"run": {"start": {"mode": "AUTO", "require": [require]}}}
     assert machine_profile.schema_errors(profile) == []
 
     del require["message"]
     assert machine_profile.schema_errors(profile) != []
+
+
+def test_a_retired_profile_key_is_refused_naming_the_new_one() -> None:
+    profile = canonical.build_profile(
+        machine_id="rig-a",
+        display_name="Rig A",
+        providers={"bread0": canonical.provider_config_relpath("bread", "bread0")},
+    )
+    profile["operator"] = {"experiment": {"label": "Run"}}
+    assert machine_profile.schema_errors(profile) == ["operator.experiment is no longer accepted; use operator.run"]
+
+
+@pytest.mark.parametrize(
+    ("section", "keys", "expected"),
+    [
+        ("automation", {"behavior_tree_path": "b.xml"}, ["automation.behavior_tree"]),
+        ("telemetry", {"influx_url": "http://h:8086"}, ["telemetry.influxdb.url"]),
+        (
+            "telemetry",
+            {
+                "influx_org": "o",
+                "influx_bucket": "b",
+                "influx_token": "s3cret",
+                "batch_size": 1,
+                "flush_interval_ms": 1,
+            },
+            [
+                "telemetry.influxdb.org",
+                "telemetry.influxdb.bucket",
+                "INFLUXDB_TOKEN in the runtime's environment",
+                "telemetry.influxdb.batch_size",
+                "telemetry.influxdb.flush_interval_ms",
+            ],
+        ),
+    ],
+)
+def test_a_retired_runtime_key_is_refused_naming_the_new_one(section: str, keys: dict, expected: list[str]) -> None:
+    doc = {section: keys}
+    # The schema refuses each key, or this message would be wrong.
+    for key, value in keys.items():
+        refused = jsonschema.Draft7Validator(canonical._runtime_schema()).iter_errors(
+            {section: {"enabled": False, key: value}}
+        )
+        assert any(list(error.path)[:1] == [section] for error in refused), key
+    errors = canonical.runtime_config_errors(doc)
+    assert [error.rsplit("use ", 1)[1] for error in errors] == expected
+    assert "s3cret" not in "".join(errors)
 
 
 def test_vendored_profile_schema_knows_operator_run_and_when() -> None:

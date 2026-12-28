@@ -16,7 +16,7 @@ from typing import Any, Iterator
 import jsonschema
 import yaml
 
-from anolis_workbench.core import canonical
+from anolis_workbench.core import canonical, machine_profile
 from anolis_workbench.core.child_env import child_env
 
 
@@ -41,6 +41,8 @@ def validate_package(package_path: pathlib.Path, runtime_bin: pathlib.Path | Non
 
         manifest_path = package_root / "machine-profile.yaml"
         manifest_payload = _load_yaml_mapping(manifest_path, package_root)
+        if retired := machine_profile.retired_key_errors(manifest_payload):
+            raise PackageValidationError(retired[0])
         _validate_schema(machine_validator, manifest_payload, "machine-profile.yaml")
         _validate_manifest_refs(
             package_root=package_root,
@@ -238,6 +240,8 @@ def _validate_manifest_refs(
             label=f"runtime_profiles.{profile_name}",
         )
         runtime_payload = _load_yaml_mapping(runtime_path, package_root)
+        if retired := canonical.retired_key_errors(runtime_payload):
+            raise PackageValidationError(retired[0])
         _validate_schema(runtime_validator, runtime_payload, runtime_path.relative_to(package_root).as_posix())
         runtime_provider_ids = _extract_runtime_provider_ids(runtime_payload)
         missing_in_manifest = sorted(runtime_provider_ids - manifest_provider_ids)
@@ -367,12 +371,6 @@ def _validate_runtime_behavior_path(
     automation = runtime_payload.get("automation")
     if not isinstance(automation, dict):
         return
-    if "behavior_tree_path" in automation:
-        # The runtime refuses the old key (anolishq/anolis#1102), and no
-        # export ever wrote it.
-        raise PackageValidationError(
-            "automation.behavior_tree_path is no longer accepted; use automation.behavior_tree"
-        )
     behavior_rel = automation.get("behavior_tree")
     if not isinstance(behavior_rel, str) or behavior_rel.strip() == "":
         return

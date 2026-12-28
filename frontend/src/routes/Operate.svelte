@@ -1460,7 +1460,6 @@
 
   function handleSseEvent(eventType: string, payload: UnknownRecord): void {
     if (eventType === "state_update") consumeStateEvent(payload);
-    else if (eventType === "quality_change") consumeQualityEvent(payload);
     else if (eventType === "mode_change") consumeModeChangeEvent(payload);
     else if (eventType === "parameter_change") void refreshParametersOnly();
     else if (eventType === "automation_fault") consumeAutomationFaultEvent(payload);
@@ -1510,20 +1509,6 @@
     if (idx >= 0) values[idx] = normalized;
     else values.push(normalized);
     deviceStates = { ...deviceStates, [key]: values };
-  }
-
-  function consumeQualityEvent(payload: UnknownRecord): void {
-    const providerId = typeof payload.provider_id === "string" ? payload.provider_id : "";
-    const deviceId = typeof payload.device_id === "string" ? payload.device_id : "";
-    const signalId = typeof payload.signal_id === "string" ? payload.signal_id : "";
-    if (!providerId || !deviceId || !signalId) return;
-    const key = `${providerId}/${deviceId}`;
-    const values = deviceStates[key];
-    if (!values) return;
-    const updated = values.map((e) =>
-      e.signal_id === signalId ? { ...e, quality: payload.new_quality as string } : e,
-    );
-    deviceStates = { ...deviceStates, [key]: updated };
   }
 
   function consumeModeChangeEvent(payload: UnknownRecord): void {
