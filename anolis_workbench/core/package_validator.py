@@ -16,7 +16,7 @@ from typing import Any, Iterator
 import jsonschema
 import yaml
 
-from anolis_workbench.core import canonical
+from anolis_workbench.core import canonical, machine_profile
 from anolis_workbench.core.child_env import child_env
 
 
@@ -41,6 +41,8 @@ def validate_package(package_path: pathlib.Path, runtime_bin: pathlib.Path | Non
 
         manifest_path = package_root / "machine-profile.yaml"
         manifest_payload = _load_yaml_mapping(manifest_path, package_root)
+        if retired := machine_profile.retired_key_errors(manifest_payload):
+            raise PackageValidationError(retired[0])
         _validate_schema(machine_validator, manifest_payload, "machine-profile.yaml")
         _validate_manifest_refs(
             package_root=package_root,

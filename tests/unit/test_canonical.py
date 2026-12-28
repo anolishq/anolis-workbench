@@ -283,7 +283,13 @@ def test_a_retired_profile_key_is_refused_naming_the_new_one() -> None:
                 "batch_size": 1,
                 "flush_interval_ms": 1,
             },
-            [f"telemetry.influxdb.{key}" for key in ("org", "bucket", "token", "batch_size", "flush_interval_ms")],
+            [
+                "telemetry.influxdb.org",
+                "telemetry.influxdb.bucket",
+                "INFLUXDB_TOKEN in the runtime's environment",
+                "telemetry.influxdb.batch_size",
+                "telemetry.influxdb.flush_interval_ms",
+            ],
         ),
     ],
 )

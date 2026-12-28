@@ -640,8 +640,7 @@ def _import_verbatim(
     """Copy a validated machine-profile directory into project `name`, which
     must not exist yet; `extra_meta` is added to the sidecar's meta.
     `profile_dir_name`, the deploy directory's name, defaults to the source
-    directory's. `installed` is a sync of the installed machine's project: it
-    replaces the earlier sync, once the new one has passed."""
+    directory's. `installed` is a sync of the installed machine's project."""
     profile_dir_name = profile_dir_name or source.name
     # Path import, browser upload and installed-project sync all come here.
     if machine_profile.is_legacy_system_dir(source):
@@ -664,8 +663,6 @@ def _import_verbatim(
         report.warnings.append(conflict)
 
     pdir = project_dir(name)
-    if installed and pdir.exists():
-        paths_module.rmtree_within(pdir, SYSTEMS_ROOT)
     # Claim the directory FIRST (exist_ok=False): a concurrent same-name import
     # must lose here, before the cleanup branch below can delete a live project.
     try:
@@ -714,8 +711,12 @@ def sync_installed_project(source: pathlib.Path, name: str, prefix: pathlib.Path
     reading of the install prefix, not a caller-supplied path, so it skips the
     import-root allowlist. Never replaces a project that is not such a sync."""
     pdir = project_dir(name)
-    if pdir.exists() and installed_from(name) is None:
-        raise ValueError(f"Project '{name}' already exists and is not the installed project")
+    if pdir.exists():
+        if installed_from(name) is None:
+            raise ValueError(f"Project '{name}' already exists and is not the installed project")
+        # Before the new copy is checked: with the old one kept, Operate would
+        # give a live machine the controls of a profile it no longer runs.
+        paths_module.rmtree_within(pdir, SYSTEMS_ROOT)
     return _import_verbatim(source, name, {"installed_from": str(prefix)}, installed=True)
 
 

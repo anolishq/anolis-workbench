@@ -211,12 +211,13 @@ def _runtime_schema() -> dict[str, Any]:
 
 
 _RETIRED_TELEMETRY_KEYS = {
-    "influx_url": "url",
-    "influx_org": "org",
-    "influx_bucket": "bucket",
-    "influx_token": "token",
-    "batch_size": "batch_size",
-    "flush_interval_ms": "flush_interval_ms",
+    "influx_url": "telemetry.influxdb.url",
+    "influx_org": "telemetry.influxdb.org",
+    "influx_bucket": "telemetry.influxdb.bucket",
+    # Not telemetry.influxdb.token: no project may carry one (influx_token_error).
+    "influx_token": "INFLUXDB_TOKEN in the runtime's environment",
+    "batch_size": "telemetry.influxdb.batch_size",
+    "flush_interval_ms": "telemetry.influxdb.flush_interval_ms",
 }
 
 
@@ -231,11 +232,7 @@ def retired_key_errors(doc: Any) -> list[str]:
         renames.append(("automation.behavior_tree_path", "automation.behavior_tree"))
     telemetry = doc.get("telemetry")
     if isinstance(telemetry, dict):
-        renames.extend(
-            (f"telemetry.{old}", f"telemetry.influxdb.{new}")
-            for old, new in _RETIRED_TELEMETRY_KEYS.items()
-            if old in telemetry
-        )
+        renames.extend((f"telemetry.{old}", new) for old, new in _RETIRED_TELEMETRY_KEYS.items() if old in telemetry)
     return [f"{old} is no longer accepted; use {new}" for old, new in renames]
 
 

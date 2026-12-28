@@ -143,6 +143,9 @@ def sync(prefix: pathlib.Path | None = None) -> str | None:
         return None
     try:
         projects_module.sync_installed_project(source, name, prefix)
+    except projects_module.ImportValidationError as exc:
+        logger.warning("installed project: %s not imported: %s", source, "; ".join(exc.errors))
+        return None
     except (OSError, ValueError) as exc:
         logger.warning("installed project: %s not imported (%s)", source, exc)
         return None

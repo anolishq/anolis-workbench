@@ -208,14 +208,13 @@ def _rewrite_and_collect_behaviors(
     project_dir: pathlib.Path,
 ) -> dict[str, pathlib.Path]:
     behavior_files: dict[str, pathlib.Path] = {}
+    if retired := canonical.retired_key_errors(runtime_payload):
+        # The runtime refuses the key, so a package carrying it would not start.
+        raise ExportError(retired[0])
     automation = runtime_payload.get("automation")
     if not isinstance(automation, dict):
         return behavior_files
 
-    if "behavior_tree_path" in automation:
-        # The runtime refuses the old key (anolishq/anolis#1102), so a package
-        # carrying it would not start.
-        raise ExportError("automation.behavior_tree_path is no longer accepted; use automation.behavior_tree")
     behavior_ref = automation.get("behavior_tree")
     if not isinstance(behavior_ref, str) or behavior_ref.strip() == "":
         return behavior_files

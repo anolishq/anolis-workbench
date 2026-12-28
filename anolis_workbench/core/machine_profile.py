@@ -200,12 +200,19 @@ def _run_block_renamed(profile: dict[str, Any]) -> dict[str, Any]:
     return {**profile, "operator": renamed}
 
 
-def schema_errors(profile: dict[str, Any]) -> list[str]:
-    """Validate a parsed profile against the vendored machine-profile schema."""
+def retired_key_errors(profile: dict[str, Any]) -> list[str]:
+    """The profile key anolis no longer accepts, with the one to use. The
+    schema refuses it too, without naming the new key."""
     operator = profile.get("operator")
     if isinstance(operator, dict) and "experiment" in operator:
-        # The schema's own error does not name the new key.
         return ["operator.experiment is no longer accepted; use operator.run"]
+    return []
+
+
+def schema_errors(profile: dict[str, Any]) -> list[str]:
+    """Validate a parsed profile against the vendored machine-profile schema."""
+    if retired := retired_key_errors(profile):
+        return retired
     validator = jsonschema.Draft7Validator(_load_profile_schema())
     errors = sorted(validator.iter_errors(profile), key=lambda e: list(e.path))
     return [f"{'.'.join(str(p) for p in e.path) or '$'}: {e.message}" for e in errors]

@@ -207,13 +207,17 @@ def test_a_machine_installed_with_the_old_run_name_keeps_its_project(prefix: pat
         projects.sync_installed_project(prefix / "projects" / PROFILE, PROFILE, prefix)
 
 
-def test_a_refused_sync_keeps_the_earlier_copy(prefix: pathlib.Path) -> None:
+def test_a_refused_sync_leaves_no_outdated_copy_and_logs_why(
+    prefix: pathlib.Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Operate would give the live machine the old profile's controls."""
     installed_project.sync(prefix)
     _edit_installed_profile(prefix, lambda profile: profile.update(machine_id=7))
 
     assert installed_project.sync(prefix) is None
 
-    assert _meta(PROFILE)["installed_from"] == str(prefix)
+    assert not projects.project_dir(PROFILE).exists()
+    assert "machine_id: 7 is not of type 'string'" in caplog.text
 
 
 def test_a_first_install_while_running_is_imported(prefix: pathlib.Path) -> None:
