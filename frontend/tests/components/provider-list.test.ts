@@ -409,14 +409,33 @@ describe("ProviderList.svelte", () => {
       ]);
     });
 
+    // The schema wants the list unique and non-empty, or the save is refused.
     it("keeps the profile's expected provider IDs in step", async () => {
+      const doc = docWithSim();
+      doc.profile.validation = { expected_providers: ["rig0", "sim0"] };
+      show(doc);
+      await fireEvent.blur(screen.getByTitle("Provider ID"), { target: { value: "rig0" } });
+      expect(doc.profile.validation).toEqual({ expected_providers: ["rig0"] });
+      await fireEvent.click(screen.getByRole("button", { name: "✕ Remove" }));
+      expect(doc.profile.validation).toEqual({});
+    });
+
+    it("leaves the other expected provider IDs alone", async () => {
       const doc = docWithSim();
       doc.profile.validation = { expected_providers: ["aux0", "sim0"] };
       show(doc);
-      await fireEvent.blur(screen.getByTitle("Provider ID"), { target: { value: "rig0" } });
-      expect(doc.profile.validation.expected_providers).toEqual(["aux0", "rig0"]);
       await fireEvent.click(screen.getByRole("button", { name: "✕ Remove" }));
-      expect(doc.profile.validation.expected_providers).toEqual(["aux0"]);
+      expect(doc.profile.validation).toEqual({ expected_providers: ["aux0"] });
+    });
+
+    it("names a behaviour tree two variants share once", () => {
+      const doc = docWithSim();
+      const automation = { enabled: true, behavior_tree: "../p/behaviors/main.xml" };
+      doc.variants[AUTOMATION_VARIANT] = { automation };
+      doc.variants.full = { automation };
+      show(doc);
+      const text = screen.getByTestId("tree-handles-note").textContent ?? "";
+      expect(text.match(/main\.xml/g)).toHaveLength(1);
     });
 
     it.each([true, false])("names the behaviour tree when automation is %s", (enabled) => {

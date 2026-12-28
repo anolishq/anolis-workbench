@@ -90,8 +90,8 @@ Upgrade notes:
   `provider/device` handle: safe-state and mode-transition calls, the stop
   chain, signals left out of device health, minimum polling rates and the
   operator panel (#1059). They kept the old ID, which left calls and readings
-  pointing at nothing, and anolis 0.19.0 refuses to start on such a minimum
-  polling rate; later releases refuse more of them. Removing a provider from
+  pointing at nothing, and the runtime can refuse to start on one: anolis
+  0.19.0 does for a minimum polling rate. Removing a provider from
   Compose's provider list now lists the settings that still name it and asks
   first, and leaves them in the project. Compose also says that it does not
   change behaviour tree files.

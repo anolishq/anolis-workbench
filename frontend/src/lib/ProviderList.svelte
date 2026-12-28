@@ -69,11 +69,13 @@
   );
 
   /** Behaviour trees the runtime loads. They name providers too, and are edited outside Compose. */
-  const trees = $derived(
-    Object.values(doc.variants ?? {})
-      .filter((config) => config.automation?.enabled && config.automation.behavior_tree)
-      .map((config) => String(config.automation?.behavior_tree).split("/").pop()),
-  );
+  const trees = $derived([
+    ...new Set(
+      Object.values(doc.variants ?? {})
+        .filter((config) => config.automation?.enabled && config.automation.behavior_tree)
+        .map((config) => String(config.automation?.behavior_tree).split("/").pop()),
+    ),
+  ]);
 
   /** Kinds the profile pins. install.sh refuses a command that resolves to an unpinned kind. */
   const pinned = $derived(new Set(Object.keys(doc.profile?.components?.providers ?? {})));
@@ -157,12 +159,16 @@
     if (compat) delete compat[id];
   }
 
-  /** `validation.expected_providers` lists bare provider IDs, which must be declared. */
+  /**
+   * `validation.expected_providers` lists bare provider IDs, which must be
+   * declared. The schema refuses an empty or repeating list.
+   */
   function setExpected(update: (ids: unknown[]) => unknown[]): void {
     const validation = asObject(doc.profile?.validation);
-    if (Array.isArray(validation?.expected_providers)) {
-      validation.expected_providers = update(validation.expected_providers);
-    }
+    if (!validation || !Array.isArray(validation.expected_providers)) return;
+    const ids = [...new Set(update(validation.expected_providers))];
+    if (ids.length > 0) validation.expected_providers = ids;
+    else delete validation.expected_providers;
   }
 
   // seedConfig and renameProvider keep provider.name equal to the id, so the
@@ -590,8 +596,8 @@
     stop does. The runtime can refuse to start while they name a missing provider.
   </p>
   <p>
-    To fix them, add a provider and give it the ID <code>{removing?.id}</code>. Or save, edit them
-    in the project's config files, and reopen the project here before you save again: saving from
-    this page replaces those files.
+    To fix them, add a provider and give it the ID <code>{removing?.id}</code>. Or edit them in the
+    project's config files: save here first, which needs at least one provider, and afterwards go to
+    Home and open the project again. Saving from a page left open replaces your edits.
   </p>
 </ConfirmModal>
