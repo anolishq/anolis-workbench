@@ -214,14 +214,26 @@ describe("SchemaForm.svelte (bread envelope)", () => {
 describe("SchemaForm.svelte (sim envelope)", () => {
   it("preserves and displays undescribed device extras read-only", () => {
     const config = reactive({
+      devices: [{ id: "tempctl0", type: "tempctl", drift: 0.5 }],
+      simulation: { mode: "non_interacting", tick_rate_hz: 10 },
+    });
+    render(SchemaForm, { props: { schema: simSchema, value: config, onChanged: vi.fn() } });
+
+    expect(screen.getByText("drift")).toBeInTheDocument();
+    expect(screen.getByText("0.5")).toBeInTheDocument(); // read-only JSON, not an input
+    expect(screen.queryByDisplayValue("0.5")).not.toBeInTheDocument();
+  });
+
+  it("offers a device type's own settings, and only its own", () => {
+    const config = reactive({
       devices: [{ id: "tempctl0", type: "tempctl", initial_temp: 25.0 }],
       simulation: { mode: "non_interacting", tick_rate_hz: 10 },
     });
     render(SchemaForm, { props: { schema: simSchema, value: config, onChanged: vi.fn() } });
 
-    expect(screen.getByText("initial_temp")).toBeInTheDocument();
-    expect(screen.getByText("25")).toBeInTheDocument(); // read-only JSON, not an input
-    expect(screen.queryByDisplayValue("25")).not.toBeInTheDocument();
+    expect(screen.getByText(/Initial temperature/)).toBeInTheDocument();
+    expect(screen.getByDisplayValue("25")).toBeInTheDocument(); // an input now, not read-only JSON
+    expect(screen.queryByText("Maximum speed (RPM)")).not.toBeInTheDocument();
   });
 
   it("switching simulation mode to inert prunes tick_rate_hz", async () => {
