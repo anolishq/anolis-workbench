@@ -67,7 +67,6 @@ describe("operate-events helpers", () => {
   it("exposes expected default SSE event types", () => {
     expect(DEFAULT_SSE_EVENT_TYPES).toEqual([
       "state_update",
-      "quality_change",
       "mode_change",
       "parameter_change",
       "automation_fault",
@@ -144,14 +143,6 @@ describe("operate-events helpers", () => {
     ).toBe(
       "stop reaching bread0/dcmt1 again (expect reports_estop): the stop is no longer in force",
     );
-    expect(
-      describeEvent("quality_change", {
-        provider_id: "sim0",
-        device_id: "dev0",
-        signal_id: "temp",
-        new_quality: "OK",
-      }),
-    ).toBe("sim0/dev0 temp -> OK");
   });
 
   it("buildTraceEvent prefers payload timestamp_ms when present", () => {
@@ -207,11 +198,10 @@ describe("createOperateEventStreamManager", () => {
     vi.advanceTimersByTime(1200);
     expect(statuses.at(-1)?.state).toBe("stale");
 
-    stream1.emit("quality_change", {
+    stream1.emit("state_update", {
       provider_id: "sim0",
       device_id: "dev0",
       signal_id: "temp",
-      new_quality: "OK",
       timestamp_ms: 1200,
     });
     expect(statuses.at(-1)?.state).toBe("connected");

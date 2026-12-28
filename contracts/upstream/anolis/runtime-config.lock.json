@@ -3,19 +3,19 @@
   "source": {
     "repo": "anolishq/anolis",
     "path": "schemas/runtime/runtime-config.schema.json",
-    "tag": "v0.18.0"
+    "tag": "v0.20.0"
   },
   "distribution": {
     "mode": "release-artifact",
     "asset_format": "tar-member",
     "release": {
       "repo": "anolishq/anolis",
-      "tag": "v0.18.0",
-      "asset": "anolis-0.18.0-runtime-config-schema.tar.gz",
+      "tag": "v0.20.0",
+      "asset": "anolis-0.20.0-runtime-config-schema.tar.gz",
       "manifest_asset": "runtime-config-schema-manifest.json"
     },
-    "schema_sha256": "4b1a07953f4987f7dcf9e8c7a9bcd4db2cb313d7899542e39e3f869940946818",
-    "asset_sha256": "0056c19ec1c2547eeee909ac69ae5ad9751975ff58fe18d34b1bfdde28a653d0"
+    "schema_sha256": "c5df6406b112eb30c415280f104efd5783b29295fc6c91c3d68301da748db3be",
+    "asset_sha256": "a23596acfeb6bf92a6e27f97a3492bb2902c4ebe28f3f5857eaee688a375c2bf"
   },
-  "synced_at_utc": "2026-12-03T10:47:27Z"
+  "synced_at_utc": "2026-12-28T18:20:17Z"
 }
