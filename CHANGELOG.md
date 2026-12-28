@@ -13,7 +13,11 @@ Historical note:
 
 ## [Unreleased]
 
-Upgrade notes:
+## [0.34.0] - 2026-12-28
+
+0.34.0 is a minor release because some projects and packages that 0.33.4
+accepted are now refused. Read these notes and the **Breaking** entries before
+upgrading:
 
 - Deploy refuses a machine profile whose `components.runtime.version` is not
   a release number `X.Y.Z`, before it downloads anything. A pin such as
@@ -31,15 +35,17 @@ Upgrade notes:
   is missing. Both used to pass and fail later on the target (#666, #675).
 - One target with a bad `port` or host refuses the whole `fleet.yaml`, before
   any target is provisioned.
-- Rollback fetches the latest anolis release's `install.sh`, and now refuses
-  a latest tag that is not `X.Y.Z`.
-- A runtime the workbench launched keeps running when the workbench stops:
-  quitting the desktop app, or a Ctrl-C in the terminal running
-  `anolis-workbench`, no longer stops the machine. Stop it from Commission,
-  or from the next workbench start.
+- Rollback runs the installed runtime's release of `install.sh`. It uses the
+  latest release's only when the installed version cannot be read, and then
+  refuses a latest tag that is not `X.Y.Z`.
+- A Ctrl-C in the terminal running `anolis-workbench` no longer stops a
+  machine the workbench launched. Quitting the desktop app now stops its
+  server, and still leaves the machine running. Stop the machine from
+  Commission, or from the next workbench start.
 - Saving a project checks a simulator provider's config against
   anolis-provider-sim 0.5.0, which refuses a device type or key it does not
-  know and a key of another device type. 0.4.0's schema accepted all three.
+  know and a key of another device type. The schema 0.33.4 used accepted all
+  three.
   Compose cannot remove an unknown key: delete it in the provider's config
   file.
 - Projects are checked against anolis 0.20.0, which no longer accepts names
@@ -54,6 +60,9 @@ Upgrade notes:
   key: rename it in the project's files. The project of the installed machine
   is still shown when it uses `operator.experiment`. Read the anolis 0.19.0
   and 0.20.0 upgrade notes before deploying either version to a machine.
+- A project whose runtime config sets only one of `http.tls_cert_path` and
+  `http.tls_key_path` cannot be saved, and `anolis-validate` refuses its
+  package. The runtime needs both.
 
 ### Added
 
@@ -73,7 +82,9 @@ Upgrade notes:
 ### Changed
 
 - The contracts and schemas are those of anolis 0.20.0, and the
-  sim-quickstart template pins it.
+  sim-quickstart template pins it. The packaged provider schemas are those of
+  anolis-provider-bread 0.17.0, anolis-provider-ezo 0.7.0 and
+  anolis-provider-sim 0.5.0.
 - **Breaking:** an exported package's `runtime/anolis-runtime.yaml` names
   its behaviour tree as `behaviors/<file>.xml`, relative to itself, as the
   runtime resolves a relative tree path. It used to write
@@ -81,9 +92,9 @@ Upgrade notes:
   runtime found only by its second lookup, from its start directory.
   `anolis-validate` reads both forms, so packages already exported still
   validate (anolishq/.github#205).
-  A package exported by this version fails `anolis-validate` from workbench
-  0.33.4 and earlier (`referenced file not found: behaviors/<file>.xml`), so
-  validate it with this version or later.
+  A package exported by this version whose runtime config names a tree fails
+  `anolis-validate` from workbench 0.33.4 and earlier (`referenced file not
+  found: behaviors/<file>.xml`), so validate it with this version or later.
 - **Breaking:** the workbench no longer converts a `system.json` project
   to the canonical project directory, and no longer migrates a v1
   `system.json` document (anolishq/.github#205). Both conversions first
@@ -110,11 +121,12 @@ Upgrade notes:
 
 - When the project of the installed machine is refused at startup, the log says
   why.
-- Compose no longer adds part of an optional section of a provider's config to
-  a new provider. It added every default it found, also where the section
-  needs a value that has none, so the project could not be saved. An
-  optional section now has a Remove button, clearing its last field removes
-  it too, and its fields are marked required only once it is in use.
+- An optional section of a provider's config, such as the simulator's fault
+  injection, has a Remove button in Compose. Clearing its last field removes it
+  too, and its fields are marked required only once it is in use. A new provider
+  gets such a section only when the section's defaults are enough to save it.
+- The project selector's text can be read in the Linux desktop app (#961). It
+  was near-white on a light box.
 - Compose stores the entries of a number list as numbers. It stored text, which
   the save refused.
 - Renaming a provider in Compose also moves the settings that name it in a
@@ -269,8 +281,8 @@ Upgrade notes:
   the lockstep check. Mark a prerelease with the prerelease input (#675).
 
 - **Export refuses a provider command that is not a deploy token**, as
-  `anolis-validate` does since #666. A project whose provider `command` was
-  edited to a host path exported a package its own validator then rejected.
+  `anolis-validate` now does (#666). A project whose provider `command` was
+  edited to a host path exported a package that failed later on the target.
 
 - **An export or validation that cannot read its input says so.** A
   behavior file the exporter cannot read is an export error naming the
@@ -279,11 +291,10 @@ Upgrade notes:
   from the CLI.
 
 - **Downloading a bundle that newer exports removed says so.** Only the
-  latest two exported bundles are kept. An older job still reported its
-  bundle ready, then its download answered a bare 404; it now answers 410,
-  naming the file and saying to export it again, also when the bundle is
-  removed as its download starts. A bundle is kept until its own job has
-  said it is ready.
+  latest two exported bundles are now kept. The download of an older one
+  answers 410, naming the file and saying to export it again, also when the
+  bundle is removed as its download starts. A bundle is kept until its own job
+  has said it is ready.
 
 - **Operate keeps a mode you set over an older poll's reply.** With the
   event stream down, a status poll that left before you set the mode could
@@ -296,9 +307,8 @@ Upgrade notes:
 
 - **A trip-recovery step sends the bool the machine profile gives**. The
   machine-profile schema lets a bool argument be `true`, `"true"` or `1`,
-  and `false`, `"false"` or `0`. Since an unreleased change, Operate sent
-  anything but a real `true` as false and marked the step Done. Any other
-  value is now refused, with the step left to fix, and nothing is sent.
+  and `false`, `"false"` or `0`. Any other value is refused, with the step left
+  to fix, and nothing is sent.
   Operate's text and choice fields also show a value kept from an argument's
   old type as empty, as the call treats it.
 
