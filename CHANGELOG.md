@@ -93,8 +93,9 @@ Upgrade notes:
   pointing at nothing, and the runtime can refuse to start on one: anolis
   0.19.0 does for a minimum polling rate. Removing a provider from
   Compose's provider list now lists the settings that still name it and asks
-  first, and leaves them in the project. Compose also says that it does not
-  change behaviour tree files.
+  first, and leaves them in the project. So does removing the automation
+  variant when a provider only it runs goes with it (#1061). Compose also says
+  that it does not change behaviour tree files.
 - A runtime the workbench did not start is named after a project only when
   something ties it to one: the project the install prefix's manifest names,
   or the one project that claims the port that answered (#559). It was named

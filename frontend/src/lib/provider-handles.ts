@@ -74,3 +74,40 @@ export function entriesNaming(doc: ProjectDocument, id: string): string[] {
 export function renameHandles(doc: ProjectDocument, oldId: string, newId: string): void {
   visitHandles(doc, oldId, (_path, handle, set) => set(newId + handle.slice(oldId.length)));
 }
+
+/** Drops the profile's declaration of a provider and its compatibility entry. */
+export function undeclareProvider(doc: ProjectDocument, id: string): void {
+  delete doc.profile?.providers?.[id];
+  const compat = asObject(asObject(doc.profile?.compatibility)?.providers);
+  if (compat) delete compat[id];
+}
+
+/**
+ * `validation.expected_providers` lists bare provider IDs, which must be
+ * declared. The schema refuses an empty or repeating list.
+ */
+export function updateExpectedProviders(
+  doc: ProjectDocument,
+  update: (ids: unknown[]) => unknown[],
+): void {
+  const validation = asObject(doc.profile?.validation);
+  if (!validation || !Array.isArray(validation.expected_providers)) return;
+  const ids = [...new Set(update(validation.expected_providers))];
+  if (ids.length > 0) validation.expected_providers = ids;
+  else delete validation.expected_providers;
+}
+
+/** Removes a provider from the project. Handles that name it stay (`entriesNaming`). */
+export function dropProvider(doc: ProjectDocument, id: string): void {
+  undeclareProvider(doc, id);
+  updateExpectedProviders(doc, (ids) => ids.filter((p) => p !== id));
+  delete doc.providers?.[id];
+  delete doc.host_paths?.providers?.[id];
+  // From EVERY variant: a variant may not run a provider the profile no longer
+  // declares.
+  for (const config of Object.values(doc.variants ?? {})) {
+    if (Array.isArray(config.providers)) {
+      config.providers = config.providers.filter((p) => p.id !== id);
+    }
+  }
+}
