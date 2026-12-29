@@ -15,6 +15,19 @@ import {
 // wb#1073. The component tests check the fields read (components/setup.ts);
 // these check the values the code compares with, and the checker itself.
 
+describe("the fields used from a copy", () => {
+  // These readers copy the whole record, and a screen reads the copy, which the
+  // component tests cannot see unless their reply has the field.
+  it.each<[string, string[]]>([
+    ["ParameterDefinition", ["value", "min", "max", "allowed_values", "source"]], // extractParameters
+    ["SignalValue", ["signal_id", "value", "quality"]], // extractDeviceStateValues
+    ["FunctionSpec", ["actuating"]], // normalizeFunctionSpecs
+  ])("%s has them", (schema, used) => {
+    const declared = Object.keys(contract.components.schemas[schema].properties ?? {});
+    expect(used.filter((field) => !declared.includes(field))).toEqual([]);
+  });
+});
+
 describe("the values the code compares with", () => {
   it.each<[string, string[]]>([
     ["RuntimeStatusProvider.state", ["AVAILABLE"]],
