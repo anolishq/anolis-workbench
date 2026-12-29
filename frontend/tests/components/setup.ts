@@ -1,12 +1,13 @@
 import '@testing-library/jest-dom/vitest';
 
 import { cleanup } from '@testing-library/svelte';
-import { afterEach, beforeEach, expect, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, expect, vi } from 'vitest';
 
-import { contractView, OTHER_NAMES, reads, replySchema } from '../runtime-contract';
+import { contractView, OTHER_NAMES, reads, recordSent, replySchema } from '../runtime-contract';
 
 // Every runtime reply a test gives a component is checked against the vendored
-// contract as it is read, so a renamed field fails the tests that read it.
+// contract as it is read, and every body a component sends it, so a renamed
+// field fails the tests that use it.
 vi.mock('../../src/lib/api', async (importOriginal) => {
   const api = await importOriginal<typeof import('../../src/lib/api')>();
   const view = (method: string, path: string, body: unknown, kind: 'ok' | 'error') => {
@@ -20,6 +21,9 @@ vi.mock('../../src/lib/api', async (importOriginal) => {
     ...api,
     fetchJson: async (path: string, options: RequestInit = {}) => {
       const method = options.method ?? 'GET';
+      if (path.startsWith('/v0/') && typeof options.body === 'string') {
+        recordSent(method, path, JSON.parse(options.body), reads);
+      }
       try {
         return view(method, path, await api.fetchJson(path, options), 'ok');
       } catch (err) {
@@ -31,6 +35,13 @@ vi.mock('../../src/lib/api', async (importOriginal) => {
     },
   };
 });
+
+// A read that comes after its test has ended is reported by the next one.
+function expectOnlyContractFields(): void {
+  const unknown = [...reads.unknown].filter((field) => !OTHER_NAMES.has(field));
+  reads.unknown.clear();
+  expect(unknown, 'used with the runtime, and not in its contract').toEqual([]);
+}
 
 class FakeEventSource {
   url: string;
@@ -68,7 +79,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  const unknown = [...reads.unknown].filter((field) => !OTHER_NAMES.has(field));
-  reads.unknown.clear();
-  expect(unknown, 'read from the runtime, and not in its contract').toEqual([]);
+  expectOnlyContractFields();
 });
+
+afterAll(expectOnlyContractFields);

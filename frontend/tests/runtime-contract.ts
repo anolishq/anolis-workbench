@@ -21,6 +21,7 @@ export type Schema = {
 
 type Operation = {
   description?: string;
+  requestBody?: { content?: Record<string, { schema?: Schema } | undefined> };
   responses?: Record<
     string,
     { $ref?: string; content?: Record<string, { schema?: Schema } | undefined> }
@@ -65,7 +66,7 @@ function fieldSchema(schema: Schema, name: string, field: string): [Schema, stri
   return null;
 }
 
-const NOT_FIELDS: ReadonlySet<string> = new Set(["then", "toJSON"]);
+const NOT_FIELDS: ReadonlySet<string> = new Set(["then", "toJSON", "asymmetricMatch", "nodeType"]);
 
 export type ReadRecorder = {
   /** Fields read that the contract has, as "Schema.field". */
@@ -127,6 +128,22 @@ export function contractView(
   });
 }
 
+/** The contract's entry for `method path`; a path without ids goes before one with. */
+function operation(method: string, path: string): Operation | undefined {
+  const asked = path.split("?")[0];
+  const parts = asked.split("/");
+  const template =
+    asked in contract.paths
+      ? asked
+      : Object.keys(contract.paths).find((candidate) => {
+          const own = candidate.split("/");
+          return (
+            own.length === parts.length && own.every((p, i) => p.startsWith("{") || p === parts[i])
+          );
+        });
+  return template ? contract.paths[template][method.toLowerCase()] : undefined;
+}
+
 /** The schema of the reply to `method path`, or null when the contract has no such reply. */
 export function replySchema(
   method: string,
@@ -134,26 +151,29 @@ export function replySchema(
   status: "ok" | "error",
 ): [Schema, string] | null {
   if (status === "error") return [contract.components.schemas.ErrorResponse, "ErrorResponse"];
-  const asked = path.split("?")[0].split("/");
-  const template = Object.keys(contract.paths).find((candidate) => {
-    const parts = candidate.split("/");
-    return (
-      parts.length === asked.length && parts.every((p, i) => p.startsWith("{") || p === asked[i])
-    );
-  });
-  const operation = template && contract.paths[template][method.toLowerCase()];
-  const schema = operation
-    ? operation.responses?.["200"]?.content?.["application/json"]?.schema
-    : undefined;
+  const schema = operation(method, path)?.responses?.["200"]?.content?.["application/json"]?.schema;
   return schema ? resolve(schema, `${method} ${path}`) : null;
 }
 
-/** The values a field is limited to, as "Schema.field". */
+/** Records each field of a request body, as if the runtime read it. */
+export function recordSent(method: string, path: string, body: unknown, reads: ReadRecorder): void {
+  const schema = operation(method, path)?.requestBody?.content?.["application/json"]?.schema;
+  if (!schema) {
+    reads.unknown.add(`the body of ${method} ${path}`);
+    return;
+  }
+  const visit = (value: unknown): void => {
+    if (value !== null && typeof value === "object") Object.values(value).forEach(visit);
+  };
+  visit(contractView(body, ...resolve(schema, `${method} ${path}`), reads));
+}
+
+/** The values a field is limited to, as "Schema.field"; "Schema.map.*" is what a map holds. */
 export function contractValues(field: string): unknown[] {
-  const [name, key] = field.split(".");
-  const schema = contract.components.schemas[name];
-  const declared = key ? fieldSchema(schema, name, key) : ([schema, name] as [Schema, string]);
-  if (!declared) throw new Error(`the contract has no ${field}`);
+  const [name, ...keys] = field.split(".");
+  let declared: [Schema, string] | null = [contract.components.schemas[name], name];
+  for (const key of keys) declared = declared && fieldSchema(...declared, key);
+  if (!declared?.[0]) throw new Error(`the contract has no ${field}`);
   const values = alternatives(...declared).flatMap(([s]) => s.enum ?? []);
   if (values.length === 0) throw new Error(`the contract does not limit ${field}`);
   return values;

@@ -8,6 +8,7 @@ import {
   contractView,
   fullReply,
   type ReadRecorder,
+  recordSent,
   replySchema,
   type Schema,
 } from "../runtime-contract";
@@ -34,6 +35,7 @@ describe("the values the code compares with", () => {
     ["ProviderHealth.state", ["AVAILABLE", "UNAVAILABLE"]],
     ["ProviderDeviceHealth.health", ["OK", "WARNING"]],
     ["StopChainStatus.state", ["in_force", "clear", "unknown"]],
+    ["StopChainStatus.expectations.*", ["power_loss", "reports_estop"]],
     ["StopChainMismatch.expect", ["power_loss", "reports_estop"]],
     ["StartupSafeStateStatus.on_startup", ["leave", "safe_state"]],
     ["EstopAction.cause", ["config"]],
@@ -54,8 +56,10 @@ describe("the values the code compares with", () => {
 
   it("names every event Operate listens for", () => {
     // The contract lists the events in prose only.
-    const prose = contract.paths["/v0/events"].get.description ?? "";
-    const listed: string[] = prose.match(/Event types: ([^.]*)\./)?.[1].match(/[a-z_]{5,}/g) ?? [];
+    const prose = contract.paths["/v0/events"]?.get.description ?? "";
+    const list = prose.match(/Event types: ([^`]*)/)?.[1];
+    expect(list, "the list of events in GET /v0/events").toBeDefined();
+    const listed: string[] = list?.match(/[a-z_]{5,}/g) ?? [];
     expect(DEFAULT_SSE_EVENT_TYPES.filter((name) => !listed.includes(name))).toEqual([]);
   });
 });
@@ -136,5 +140,24 @@ describe("replySchema", () => {
     expect(replySchema("POST", "/v0/estop", "ok")?.[1]).toBe("EstopResponse");
     expect(replySchema("POST", "/v0/estop", "error")?.[1]).toBe("ErrorResponse");
     expect(replySchema("GET", "/v0/none", "ok")).toBeNull();
+  });
+});
+
+describe("recordSent", () => {
+  const sent = (path: string, body: unknown) => {
+    const reads: ReadRecorder = { known: new Set(), unknown: new Set() };
+    recordSent("POST", path, body, reads);
+    return [...reads.unknown];
+  };
+
+  it("records what the runtime's request does not have", () => {
+    const call = { provider_id: "p0", device_id: "d0", function_id: 1 };
+    const args = { power: { type: "double", double: 1 } };
+    expect(sent("/v0/call", { ...call, args })).toEqual([]);
+    expect(sent("/v0/call", { ...call, fn: 1, args: { power: { kind: "double" } } })).toEqual([
+      "CallRequest.fn",
+      "TypedValue.kind",
+    ]);
+    expect(sent("/v0/none", {})).toEqual(["the body of POST /v0/none"]);
   });
 });

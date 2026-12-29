@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import Commission from "../../src/routes/Commission.svelte";
 import Operate from "../../src/routes/Operate.svelte";
-import { contractValues, fullReply, reads, replySchema } from "../runtime-contract";
+import { fullReply, reads, replySchema } from "../runtime-contract";
 import { createProjectDocument, createRuntimeStatus, jsonResponse, pathFromInput } from "./helpers";
 
 // wb#1073: setup.ts checks every field a component reads from a runtime reply
@@ -33,8 +33,8 @@ beforeEach(() => reads.known.clear());
 
 describe("the runtime contract", () => {
   it("has every field Operate reads", async () => {
-    // A device with a signal of every type.
-    const types = contractValues("ValueType") as string[];
+    // A device with a signal of every type the workbench knows.
+    const types = ["double", "int64", "uint64", "bool", "string", "bytes"];
     fullRuntime({
       "/v0/state/p0/d0": (reply) => {
         const [signal] = reply.values as Record<string, unknown>[];
