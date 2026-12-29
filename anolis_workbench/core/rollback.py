@@ -8,7 +8,7 @@ SSH via the Executor.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from anolis_workbench.core import deploy
@@ -26,6 +26,8 @@ class RollbackResult:
     warning: str | None = None
     # Which install.sh ran, and where it came from (#669).
     install_sh: str | None = None
+    # What install.sh restored, moved and warned of, a line each (#1071).
+    lines: list[str] = field(default_factory=list)
 
 
 def rollback(
@@ -62,4 +64,5 @@ def rollback(
         output=output,
         warning=warnings[0] if warnings else None,
         install_sh=sources[0] if sources else None,
+        lines=deploy.rollback_lines(output),
     )

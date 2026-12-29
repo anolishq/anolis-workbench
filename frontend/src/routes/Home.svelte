@@ -97,8 +97,9 @@
   let rollbackRunning = $state<boolean>(false);
   let rollbackFeedback = $state<string>("");
   let rollbackIsError = $state<boolean>(false);
+  let rollbackLines = $state<string[]>([]);
   let rollbackConfirmOpen = $state<boolean>(false);
-  // install.sh --rollback reports nothing about what <prefix>/.prev holds, so
+  // Nothing says what <prefix>/.prev holds until install.sh --rollback runs, so
   // the target version cannot be named here (#338). /api/status does not say
   // whether a running runtime is the installed service or a dev launch, so
   // the message names the project without claiming where it came from.
@@ -108,7 +109,7 @@
       "the installed project and runtime.yaml go back. Edits made to the project or " +
       "runtime.yaml since then go out of use; copies are kept under the install prefix. If " +
       "the installed runtime is 0.18 or earlier, only the binaries go back. The version it " +
-      "rolls back to is not reported." +
+      "rolls back to is shown afterwards, if it was recorded." +
       (runtimeStatus?.running && runtimeStatus.active_project
         ? ` A runtime is running project "${runtimeStatus.active_project}" on this machine.`
         : ""),
@@ -240,24 +241,35 @@
   }
 
   // ── Rollback ──────────────────────────────────────────────────────────────
+  // install.sh marks a warning ⚠ and a failed check ✗, and still exits 0.
+  const isWarning = (line: string) => /^[⚠✗]/.test(line);
+
   async function doRollback() {
     rollbackRunning = true;
     rollbackFeedback = "";
     rollbackIsError = false;
+    rollbackLines = [];
     try {
       const res = await fetchJson<{
         success: boolean;
         output: string;
         error: string | null;
         warning?: string | null;
+        lines?: string[];
       }>("/api/rollback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),
       });
       if (res.success) {
-        rollbackFeedback = "Rolled back to the previous install (service restarted)";
-        if (res.warning) rollbackFeedback += `. ${res.warning}`;
+        // Not "the previous install is back": it may be the binaries only,
+        // and install.sh's lines say which (#1071).
+        rollbackLines = res.lines ?? [];
+        rollbackIsError = rollbackLines.some(isWarning);
+        rollbackFeedback = rollbackIsError
+          ? "Rollback complete, with warnings."
+          : "Rollback complete.";
+        if (res.warning) rollbackFeedback += ` ${res.warning}`;
       } else {
         rollbackFeedback = res.error ?? "Nothing to rollback";
         rollbackIsError = true;
@@ -511,6 +523,15 @@
           >
             {rollbackFeedback}
           </p>
+          {#if rollbackLines.length > 0}
+            <ul class="system-feedback" data-testid="rollback-lines">
+              {#each rollbackLines as line, i (i)}
+                <li style={isWarning(line) ? "color: var(--feedback-error)" : undefined}>
+                  {line.trim()}
+                </li>
+              {/each}
+            </ul>
+          {/if}
         {/if}
         <div class="system-update-row" style="margin-top: 0.5rem">
           <button type="button" class="btn-secondary btn-sm" onclick={() => onNavigate("/fleet")}>

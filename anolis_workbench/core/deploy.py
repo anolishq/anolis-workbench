@@ -690,6 +690,20 @@ def verify_lines(stdout: str) -> list[str]:
     return _marked_lines(stdout, lambda line: _VERIFY_RE.match(line) is not None)
 
 
+# What a rollback says it did: each part put back or restarted, where the
+# replaced files went (plain lines), and every warning. Its warnings are not
+# failures, so install.sh still exits 0.
+_ROLLBACK_RE = re.compile(r"^(?:[⚠✗] |✓ (?:restored|restarted) |  (?:rollback|config)\b)")
+
+
+def rollback_lines(stdout: str) -> list[str]:
+    """What `install.sh --rollback` restored, moved and warned of, ANSI
+    stripped (#1071). It restores the binaries only from a backup, or with an
+    install.sh, of anolis 0.18 or earlier, so these lines are the only place
+    that says what is back."""
+    return _marked_lines(stdout, lambda line: _ROLLBACK_RE.match(line) is not None)
+
+
 def _marked_lines(stdout: str, is_mark: Callable[[str], bool]) -> list[str]:
     lines = _ANSI_RE.sub("", stdout).splitlines()
     out: list[str] = []
