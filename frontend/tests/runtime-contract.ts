@@ -65,13 +65,6 @@ function fieldSchema(schema: Schema, name: string, field: string): [Schema, stri
   return null;
 }
 
-/** A schema that says nothing about an object's fields takes any. */
-function isOpen(schema: Schema, name: string): boolean {
-  return alternatives(schema, name).every(
-    ([s]) => !s.properties && s.additionalProperties === undefined,
-  );
-}
-
 const NOT_FIELDS: ReadonlySet<string> = new Set(["then", "toJSON"]);
 
 export type ReadRecorder = {
@@ -107,14 +100,18 @@ export function contractView(
     if (!items) return value;
     return value.map((v) => contractView(v, items[0].items as Schema, `${items[1]}[]`, reads));
   }
-  if (isOpen(schema, name)) return value;
+  // The alternative that lists its fields names the object, not a oneOf around it.
+  const described = alternatives(schema, name).find(
+    ([s]) => s.properties || s.additionalProperties !== undefined,
+  )?.[1];
+  if (!described) return value; // the contract says nothing about its fields
   const look = (field: string | symbol): [Schema, string] | null => {
     // Not a field of the reply: what the language, Svelte and vitest ask of any object.
     if (typeof field === "symbol" || field in Object.prototype || NOT_FIELDS.has(field))
       return null;
     const found = fieldSchema(schema, name, field);
     if (found) reads.known.add(found[1]);
-    else reads.unknown.add(`${resolve(schema, name)[1]}.${field}`);
+    else reads.unknown.add(`${described}.${field}`);
     return found;
   };
   return new Proxy(value, {
