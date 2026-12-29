@@ -33,6 +33,10 @@ Historical note:
   offline bundle does since anolis 0.19.0. Those the workbench had written, such
   as `machine-profile.yaml`, were readable by the `anolis` user only. A runtime
   config that holds `http.auth_token` keeps the mode it has.
+- The rollback dialog, `anolis-provision rollback` help and the commissioning
+  runbook say what a rollback restores since anolis 0.19.0 (#1067): the
+  installed project and `runtime.yaml` as well as the binaries. They named the
+  binaries only, and the runbook said that configs stay as they are.
 
 ## [0.34.0] - 2026-12-28
 

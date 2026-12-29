@@ -270,7 +270,7 @@ def _parse_args() -> argparse.Namespace:
     # --- rollback subcommand (pass 9) ---
     rollback_parser = subparsers.add_parser(
         "rollback",
-        help="Roll back binaries to previous version.",
+        help="Restore the previous install: binaries, project and runtime.yaml.",
     )
     rollback_parser.add_argument(
         "--target",
@@ -1053,7 +1053,7 @@ def main() -> int:
         print("  bundle        Download binaries and create an offline install bundle", file=sys.stderr)
         print("  remote        Provision a remote machine via SSH", file=sys.stderr)
         print("  fleet         Provision multiple targets from a fleet.yaml", file=sys.stderr)
-        print("  rollback      Roll back binaries to previous version", file=sys.stderr)
+        print("  rollback      Restore the previous install: binaries, project and runtime.yaml", file=sys.stderr)
         print("  workbench-service  Install, refresh or (--uninstall) remove the workbench service", file=sys.stderr)
         print("  check-update  Check if a newer version is available", file=sys.stderr)
         print("  update        Download and install the latest version", file=sys.stderr)

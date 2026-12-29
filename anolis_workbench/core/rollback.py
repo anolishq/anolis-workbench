@@ -1,7 +1,7 @@
 """Rollback: thin wrapper over `install.sh --rollback`.
 
-install.sh backs the prior binaries up to <prefix>/.prev on every install
-and owns the restore (copy back, chown, restart, health check) — one
+install.sh backs the prior install up to <prefix>/.prev on each install that
+changes it and owns the restore (copy back, chown, restart, health check) — one
 provisioning engine for deploy and rollback alike. Works locally or over
 SSH via the Executor.
 """
@@ -34,7 +34,7 @@ def rollback(
     executor: Executor | None = None,
     install_sh: Path | None = None,
 ) -> RollbackResult:
-    """Restore the previous binaries via install.sh --rollback.
+    """Restore the previous install via install.sh --rollback.
 
     Args:
         prefix: Install prefix (e.g. /opt/anolis).

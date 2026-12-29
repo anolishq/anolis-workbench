@@ -168,23 +168,37 @@ Deliver all of:
    other token-like value in its YAML or JSON, or a password in the
    InfluxDB URL, is refused). It is not a
    record of every config the bundle shipped or of what the target kept.
-2. If a new rollout fails, restore the previous binaries on the target:
+2. If a new rollout fails, restore the previous install on the target:
 
    ```bash
    anolis-provision rollback --target user@host
    ```
 
    Omit `--target` on the target itself. This runs `install.sh
-   --rollback`, which swaps the previous binaries (and their
-   `manifest.json`) back and restarts the service. It does not revert
-   runtime or provider configs; they stay as they are on the target.
+   --rollback` and restarts the service. What goes back depends on the
+   runtime that is installed when you run it:
+
+   - **0.19.0 or later**: the binaries, the installed project with its
+     provider configs, `config/runtime.yaml` and `manifest.json`, as they
+     were before the last install that changed any of them. After an
+     install that changed only the project or the config, that is undone,
+     and the runtime version stays. Edits made on the target since the
+     install it undoes go out of use. The replaced `runtime.yaml` is kept
+     as `config/runtime.yaml.replaced-<time>`, and the replaced project
+     under `.prev/meta/removed/projects/`, both under the install prefix.
+     The run history is not rolled back, and `runtime.data_dir` stays the
+     one in use, unless only the earlier one holds data.
+   - **0.18 or earlier**: the binaries and their `manifest.json` only, from
+     the last install that changed the binaries. The project and the
+     configs stay as they are.
 
    The install.sh it runs is the installed runtime's release. It needs no
    network when this machine has deployed that release before, since every
    verified install.sh is kept, by default under `~/.anolis/install-sh`.
    On a machine that never had it, add `--install-sh <bundle>/install.sh`
    to run an offline bundle's copy; that copy is not checked against a
-   release.
+   release. Use a bundle of the release that is installed now: an older
+   script restores what that release did.
 3. Record failure cause and attach validation output before next rollout attempt.
 
 ## 8) Troubleshooting
