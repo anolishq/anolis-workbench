@@ -128,19 +128,18 @@ export function contractView(
   });
 }
 
-/** The contract's entry for `method path`; a path without ids goes before one with. */
+/** The contract's entry for `method path`; of the paths that match, the one with the fewest ids. */
 function operation(method: string, path: string): Operation | undefined {
-  const asked = path.split("?")[0];
-  const parts = asked.split("/");
-  const template =
-    asked in contract.paths
-      ? asked
-      : Object.keys(contract.paths).find((candidate) => {
-          const own = candidate.split("/");
-          return (
-            own.length === parts.length && own.every((p, i) => p.startsWith("{") || p === parts[i])
-          );
-        });
+  const parts = path.split("?")[0].split("/");
+  const ids = (template: string) => template.split("{").length;
+  const [template] = Object.keys(contract.paths)
+    .filter((candidate) => {
+      const own = candidate.split("/");
+      return (
+        own.length === parts.length && own.every((p, i) => p.startsWith("{") || p === parts[i])
+      );
+    })
+    .sort((a, b) => ids(a) - ids(b));
   return template ? contract.paths[template][method.toLowerCase()] : undefined;
 }
 

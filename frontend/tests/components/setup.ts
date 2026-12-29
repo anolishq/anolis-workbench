@@ -36,7 +36,8 @@ vi.mock('../../src/lib/api', async (importOriginal) => {
   };
 });
 
-// A read that comes after its test has ended is reported by the next one.
+// A read that comes after its test has ended is reported by the next one, or by
+// afterAll. One that comes later than that is missed.
 function expectOnlyContractFields(): void {
   const unknown = [...reads.unknown].filter((field) => !OTHER_NAMES.has(field));
   reads.unknown.clear();
