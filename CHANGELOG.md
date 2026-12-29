@@ -13,6 +13,13 @@ Historical note:
 
 ## [Unreleased]
 
+### Fixed
+
+- A deploy to this machine installs a project's files readable by all, as an
+  offline bundle does since anolis 0.19.0. Those the workbench had written, such
+  as `machine-profile.yaml`, were readable by the `anolis` user only. A runtime
+  config that holds `http.auth_token` keeps the mode it has.
+
 ## [0.34.0] - 2026-12-28
 
 0.34.0 is a minor release because some projects and packages that 0.33.4
