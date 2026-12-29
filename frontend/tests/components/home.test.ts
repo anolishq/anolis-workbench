@@ -190,7 +190,7 @@ describe("Home.svelte", () => {
 
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent(/restart/i);
-    // Since anolis 0.19.0 a rollback puts the project and config back too (#1067).
+    // From anolis 0.19.0 a rollback puts the project and config back too (#1067).
     expect(dialog).toHaveTextContent(/the installed project and runtime\.yaml/);
     expect(dialog).toHaveTextContent('A runtime is running project "demo" on this machine.');
     // /api/status cannot tell a dev launch from the installed service.

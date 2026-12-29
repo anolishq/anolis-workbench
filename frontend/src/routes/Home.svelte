@@ -103,12 +103,12 @@
   // whether a running runtime is the installed service or a dev launch, so
   // the message names the project without claiming where it came from.
   const rollbackMessage = $derived(
-    "Rollback undoes the last install that changed something: it restores the runtime and " +
-      "provider binaries, the installed project and runtime.yaml, and restarts the installed " +
-      "runtime service. Edits made to runtime.yaml since that install go out of use; the " +
-      "replaced file is kept beside it. A backup from anolis 0.18 or earlier holds the " +
-      "binaries only. Anything the service is driving stops while it restarts. The version " +
-      "it rolls back to is not reported." +
+    "This restarts the installed runtime service, and anything it is driving stops. It " +
+      "undoes the last install that changed something: the runtime and provider binaries, " +
+      "the installed project and runtime.yaml go back. Edits made to the project or " +
+      "runtime.yaml since then go out of use; copies are kept under the install prefix. If " +
+      "the installed runtime is 0.18 or earlier, only the binaries go back. The version it " +
+      "rolls back to is not reported." +
       (runtimeStatus?.running && runtimeStatus.active_project
         ? ` A runtime is running project "${runtimeStatus.active_project}" on this machine.`
         : ""),

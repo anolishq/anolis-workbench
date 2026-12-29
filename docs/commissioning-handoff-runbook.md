@@ -174,20 +174,22 @@ Deliver all of:
    ```
 
    Omit `--target` on the target itself. This runs `install.sh
-   --rollback`, which puts back the binaries, the installed project with
-   its provider configs, `config/runtime.yaml` and `manifest.json`, and
-   restarts the service. Edits made to them on the target since the last
-   install go out of use. The replaced `runtime.yaml` is kept as
-   `config/runtime.yaml.replaced-<time>`, and the replaced project under
-   `.prev/meta/removed/projects/`, both under the install prefix.
+   --rollback` and restarts the service. What goes back depends on the
+   runtime that is installed when you run it:
 
-   It undoes the last install that changed something. After one that
-   changed only the project or the config, that is what goes back, not the
-   runtime version before it.
-
-   A backup made by anolis 0.18 or earlier holds the binaries only. The
-   rollback then leaves the project and `runtime.yaml` as they are, and
-   anolis 0.19.0 and later say so.
+   - **0.19.0 or later**: the binaries, the installed project with its
+     provider configs, `config/runtime.yaml` and `manifest.json`, as they
+     were before the last install that changed any of them. After an
+     install that changed only the project or the config, that is undone,
+     and the runtime version stays. Edits made on the target since the
+     install it undoes go out of use. The replaced `runtime.yaml` is kept
+     as `config/runtime.yaml.replaced-<time>`, and the replaced project
+     under `.prev/meta/removed/projects/`, both under the install prefix.
+     The run history is not rolled back, and `runtime.data_dir` stays the
+     one in use, unless only the earlier one holds data.
+   - **0.18 or earlier**: the binaries and their `manifest.json` only, from
+     the last install that changed the binaries. The project and the
+     configs stay as they are.
 
    The install.sh it runs is the installed runtime's release. It needs no
    network when this machine has deployed that release before, since every
