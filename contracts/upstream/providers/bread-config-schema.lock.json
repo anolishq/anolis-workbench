@@ -20,8 +20,8 @@
       "asset": "anolis-provider-bread-0.18.0-config-schema.json",
       "manifest_asset": "anolis-provider-bread-0.18.0-config-schema-manifest.json"
     },
-    "schema_sha256": "96e62f954565314e4d2dc0509e1961c40b97c03a56dd30cdfe20fe2e5b521847",
-    "asset_sha256": "96e62f954565314e4d2dc0509e1961c40b97c03a56dd30cdfe20fe2e5b521847"
+    "schema_sha256": "1a30141eeb38f400a33daa11d070fdd9cfc17032062f48ed25e417ad7c816f08",
+    "asset_sha256": "1a30141eeb38f400a33daa11d070fdd9cfc17032062f48ed25e417ad7c816f08"
   },
-  "synced_at_utc": "2026-12-03T10:47:36Z"
+  "synced_at_utc": "2026-12-29T06:34:33Z"
 }
