@@ -167,16 +167,27 @@ Deliver all of:
    the runtime config's InfluxDB token stripped (an export carrying any
    other token-like value in its YAML or JSON is refused). It is not a
    record of every config the bundle shipped or of what the target kept.
-2. If a new rollout fails, restore the previous binaries on the target:
+2. If a new rollout fails, restore the previous install on the target:
 
    ```bash
    anolis-provision rollback --target user@host
    ```
 
    Omit `--target` on the target itself. This runs `install.sh
-   --rollback`, which swaps the previous binaries (and their
-   `manifest.json`) back and restarts the service. It does not revert
-   runtime or provider configs; they stay as they are on the target.
+   --rollback`, which puts back the binaries, the installed project with
+   its provider configs, `config/runtime.yaml` and `manifest.json`, and
+   restarts the service. Edits made to them on the target since the last
+   install go out of use. The replaced `runtime.yaml` is kept as
+   `config/runtime.yaml.replaced-<time>`, and the replaced project under
+   `.prev/meta/removed/projects/`, both under the install prefix.
+
+   It undoes the last install that changed something. After one that
+   changed only the project or the config, that is what goes back, not the
+   runtime version before it.
+
+   A backup made by anolis 0.18 or earlier holds the binaries only. The
+   rollback then leaves the project and `runtime.yaml` as they are, and
+   anolis 0.19.0 and later say so.
 
    The install.sh it runs is the installed runtime's release. It needs no
    network when this machine has deployed that release before, since every

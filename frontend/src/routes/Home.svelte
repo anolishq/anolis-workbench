@@ -103,9 +103,12 @@
   // whether a running runtime is the installed service or a dev launch, so
   // the message names the project without claiming where it came from.
   const rollbackMessage = $derived(
-    "Rollback restores the runtime and provider binaries from the previous install " +
-      "and restarts the installed runtime service. Anything that service is driving " +
-      "stops while it restarts. The version it rolls back to is not reported." +
+    "Rollback undoes the last install that changed something: it restores the runtime and " +
+      "provider binaries, the installed project and runtime.yaml, and restarts the installed " +
+      "runtime service. Edits made to runtime.yaml since that install go out of use; the " +
+      "replaced file is kept beside it. A backup from anolis 0.18 or earlier holds the " +
+      "binaries only. Anything the service is driving stops while it restarts. The version " +
+      "it rolls back to is not reported." +
       (runtimeStatus?.running && runtimeStatus.active_project
         ? ` A runtime is running project "${runtimeStatus.active_project}" on this machine.`
         : ""),
@@ -253,7 +256,7 @@
         body: JSON.stringify({}),
       });
       if (res.success) {
-        rollbackFeedback = "Rolled back to previous binaries (service restarted)";
+        rollbackFeedback = "Rolled back to the previous install (service restarted)";
         if (res.warning) rollbackFeedback += `. ${res.warning}`;
       } else {
         rollbackFeedback = res.error ?? "Nothing to rollback";
@@ -521,7 +524,7 @@
 
 <ConfirmModal
   open={rollbackConfirmOpen}
-  title="Roll back installed binaries?"
+  title="Roll back to the previous install?"
   message={rollbackMessage}
   confirmLabel="Roll back and restart"
   onConfirm={() => {

@@ -13,6 +13,13 @@ Historical note:
 
 ## [Unreleased]
 
+### Fixed
+
+- The rollback dialog, `anolis-provision rollback` help and the commissioning
+  runbook say what a rollback restores since anolis 0.19.0 (#1067): the
+  installed project and `runtime.yaml` as well as the binaries. They named the
+  binaries only, and the runbook said that configs stay as they are.
+
 ## [0.34.0] - 2026-12-28
 
 0.34.0 is a minor release because some projects and packages that 0.33.4

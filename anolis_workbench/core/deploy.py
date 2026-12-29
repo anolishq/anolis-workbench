@@ -483,7 +483,7 @@ def run_rollback(
     install_sh: pathlib.Path | None = None,
     progress_callback: ProgressCallback | None = None,
 ) -> str:
-    """Restore the previous binaries via `install.sh --rollback` on the target.
+    """Restore the previous install via `install.sh --rollback` on the target.
 
     The install.sh is `install_sh` when given (unverified, such as a bundle's),
     else the installed runtime's release (#669): a verified copy kept from an
