@@ -13,6 +13,18 @@ Historical note:
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-28
+
+0.35.0 is a minor release because some projects and packages that 0.34.0
+accepted are now refused: those with a user name or password in the InfluxDB
+URL, and on save those with an unusable InfluxDB URL or, without authentication,
+an `http.bind` that only looks like a loopback address.
+
+If you ever put a password in that URL, change it. `anolis-validate` finds the
+exported `.anpkg` files that hold it. It does not read offline bundles: one made
+from such a project holds the password in `config/runtime.yaml` and under
+`projects/`.
+
 ### Security
 
 - A user name or password in the InfluxDB URL is refused on save, export, deploy
