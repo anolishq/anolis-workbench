@@ -13,6 +13,14 @@ Historical note:
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-28
+
+0.35.0 is a minor release because some projects and packages that 0.34.0
+accepted are now refused: those with a user name or password in the InfluxDB
+URL, and on save those with an InfluxDB URL or `http.bind` that anolis-runtime
+0.20.0 does not start on. If you ever put a password in that URL, change it, and
+run `anolis-validate` on the packages you exported to find the ones that hold it.
+
 ### Security
 
 - A user name or password in the InfluxDB URL is refused on save, export, deploy
