@@ -15,9 +15,10 @@ Historical note:
 
 ### Fixed
 
-- A deploy installs a project's files readable by all, as an offline bundle does
-  since anolis 0.20.0. Those the workbench had written, such as
-  `machine-profile.yaml`, were installed readable by the `anolis` user only.
+- A deploy to this machine installs a project's files readable by all, as an
+  offline bundle does since anolis 0.19.0. Those the workbench had written, such
+  as `machine-profile.yaml`, were readable by the `anolis` user only. A runtime
+  config that holds `http.auth_token` keeps the mode it has.
 
 ## [0.34.0] - 2026-12-28
 

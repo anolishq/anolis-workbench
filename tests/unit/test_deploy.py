@@ -117,6 +117,19 @@ def test_materialize_gives_the_modes_of_a_bundle(project_dir: pathlib.Path, tmp_
     assert stat.S_IMODE((project_dir / "machine-profile.yaml").stat().st_mode) == 0o600
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX modes")
+def test_materialize_does_not_open_up_a_config_with_the_api_token(
+    project_dir: pathlib.Path, tmp_path: pathlib.Path
+) -> None:
+    rel = "config/anolis-runtime.manual.yaml"
+    doc = yaml.safe_load((project_dir / rel).read_text(encoding="utf-8"))
+    doc["http"]["auth_token"] = "made-up"
+    (project_dir / rel).write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    (project_dir / rel).chmod(0o600)
+    mat = deploy.materialize_project_dir(project_dir, tmp_path / "out")
+    assert stat.S_IMODE((mat.project_dir / rel).stat().st_mode) == 0o600
+
+
 def test_materialize_carries_deploy_tokens_untouched(project_dir: pathlib.Path, tmp_path: pathlib.Path) -> None:
     """The workbench does NOT rewrite paths to production ones — install.sh
     owns that rewrite. Materialize is an honest copy, so what ships is exactly
