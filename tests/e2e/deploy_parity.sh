@@ -60,7 +60,12 @@ curl -fsSL -o "${INSTALL_SH}" \
     "https://github.com/anolishq/anolis/releases/download/v${RUNTIME_VERSION}/install.sh"
 chmod +x "${INSTALL_SH}"
 sudo "${INSTALL_SH}" --uninstall
-[[ ! -d "${PREFIX}" ]] || { echo "uninstall left ${PREFIX} behind"; exit 1; }
+# From 0.20.0 the install puts a marker in anolis-data, and the uninstall keeps
+# that directory for it (anolis#1147). Anything else left behind is a failure.
+LEFT=$(sudo find "${PREFIX}" -mindepth 1 ! -path "${PREFIX}/anolis-data" \
+    ! -path "${PREFIX}/anolis-data/runs" ! -path "${PREFIX}/anolis-data/.anolis-store" 2>/dev/null || true)
+[[ -z "${LEFT}" ]] || { echo "uninstall left behind:"; echo "${LEFT}"; exit 1; }
+sudo rm -rf --one-file-system -- /opt/anolis
 
 # --- Side B: stage an offline bundle from the same config, install it -------
 log "Side B: anolis-provision bundle (install.sh --stage) + install.sh --local"
