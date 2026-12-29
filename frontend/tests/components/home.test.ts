@@ -214,6 +214,7 @@ describe("Home.svelte", () => {
     const lines = [
       "⚠ rollback: restored binaries only; projects/ and config/runtime.yaml are left as the newer install had them, and may not fit this version",
       "✓ restored binaries from .prev/",
+      "✗ health: safety.safe_state cannot run on this machine's devices",
     ];
     vi.stubGlobal(
       "fetch",
@@ -232,9 +233,10 @@ describe("Home.svelte", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Rollback" }));
     await fireEvent.click(screen.getByRole("button", { name: "Roll back and restart" }));
 
-    expect(await screen.findByText("Rollback complete.")).toBeInTheDocument();
+    expect(await screen.findByText("Rollback complete, with warnings.")).toBeInTheDocument();
     const shown = [...screen.getByTestId("rollback-lines").querySelectorAll("li")];
     expect(shown.map((li) => li.textContent?.trim())).toEqual(lines);
+    expect(shown.map((li) => li.style.color !== "")).toEqual([true, false, true]);
     expect(screen.queryByText(/previous install/)).toBeNull();
   });
 });

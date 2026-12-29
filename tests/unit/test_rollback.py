@@ -81,8 +81,8 @@ def test_the_rollback_cli_takes_install_sh(monkeypatch: pytest.MonkeyPatch, caps
     assert "/media/bundle/install.sh is not checked against a release's SHA256SUMS" in out.err
 
 
-# do_rollback of install.sh run on a temporary prefix, systemctl and the health
-# checks stubbed. Green and yellow as it prints them.
+# What do_rollback of install.sh printed on a temporary prefix, with systemctl and
+# the health checks stubbed, so the health lines are not its own words.
 def _ok(text: str) -> str:
     return f"\033[0;32m✓ {text}\033[0m"
 
@@ -116,6 +116,11 @@ _WHOLE_0_20_0 = [
 _OLD_BACKUP_0_20_0 = [
     "  Rolling back the install in /opt/anolis...",
     _warn("rollback target: version unknown (not recorded when this backup was taken)"),
+    _warn(
+        "rollback target: /opt/anolis/.prev does not match a record of what one version had (an older install.sh "
+        "wrote to it, or it was interrupted). It may hold binaries of several versions: none is moved out of "
+        "/opt/anolis/bin, and the project and runtime.yaml are not restored"
+    ),
     _warn(_BINARIES_ONLY),
     *_END,
 ]
@@ -164,3 +169,18 @@ def test_the_rollback_cli_shows_every_line(monkeypatch: pytest.MonkeyPatch, caps
     out = capsys.readouterr().out
     assert _BINARIES_ONLY in out
     assert "rollback complete" in out
+
+
+def test_home_gets_the_lines_from_api_rollback(monkeypatch: pytest.MonkeyPatch) -> None:
+    from anolis_workbench.server import app
+
+    monkeypatch.setattr(deploy, "run_rollback", lambda *a, **k: "\n".join(_OLD_BACKUP_0_20_0))
+    replies: list[tuple[int, dict]] = []
+
+    class _Request:
+        def _json(self, status: int, body: dict) -> None:
+            replies.append((status, body))
+
+    app._Handler._trigger_rollback(_Request())  # type: ignore[arg-type]
+    assert replies[0][0] == 200
+    assert f"⚠ {_BINARIES_ONLY}" in replies[0][1]["lines"]
