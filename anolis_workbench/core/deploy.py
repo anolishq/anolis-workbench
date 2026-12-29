@@ -226,6 +226,11 @@ def materialize_project_dir(
             shutil.copy2(src, out / entry)
         elif src.is_dir():
             shutil.copytree(src, out / entry, copy_function=shutil.copy2, dirs_exist_ok=True)
+    # The modes install.sh --stage gives a bundle since 0.20.0. A save leaves the
+    # files it writes 0600, and install.sh --project keeps what it is given.
+    for path in (out, *out.rglob("*")):
+        if not path.is_symlink():
+            path.chmod(0o755 if path.is_dir() else 0o644)
 
     provider_kinds = {
         pid: kind or "unknown" for pid, kind in machine_profile.derive_kinds(profile, project_dir).items()

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import pathlib
+import stat
 from typing import Any, Callable
 
 import pytest
@@ -101,6 +103,18 @@ def test_materialize_produces_install_sh_layout(project_dir: pathlib.Path, tmp_p
     assert (pd / "behaviors" / "local.xml").is_file()
     assert mat.runtime_version == "0.1.27"
     assert mat.provider_kinds == {"sim0": "sim"}
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX modes")
+def test_materialize_gives_the_modes_of_a_bundle(project_dir: pathlib.Path, tmp_path: pathlib.Path) -> None:
+    """Whatever a save, a clone or a umask left them as."""
+    (project_dir / "machine-profile.yaml").chmod(0o600)
+    (project_dir / "behaviors" / "local.xml").chmod(0o775)
+    (project_dir / "config").chmod(0o700)
+    mat = deploy.materialize_project_dir(project_dir, tmp_path / "out")
+    modes = {p: stat.S_IMODE(p.stat().st_mode) for p in (mat.project_dir, *mat.project_dir.rglob("*"))}
+    assert all(mode == (0o755 if p.is_dir() else 0o644) for p, mode in modes.items()), modes
+    assert stat.S_IMODE((project_dir / "machine-profile.yaml").stat().st_mode) == 0o600
 
 
 def test_materialize_carries_deploy_tokens_untouched(project_dir: pathlib.Path, tmp_path: pathlib.Path) -> None:

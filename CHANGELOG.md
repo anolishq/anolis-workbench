@@ -13,6 +13,12 @@ Historical note:
 
 ## [Unreleased]
 
+### Fixed
+
+- A deploy installs a project's files readable by all, as an offline bundle does
+  since anolis 0.20.0. Those the workbench had written, such as
+  `machine-profile.yaml`, were installed readable by the `anolis` user only.
+
 ## [0.34.0] - 2026-12-28
 
 0.34.0 is a minor release because some projects and packages that 0.33.4
