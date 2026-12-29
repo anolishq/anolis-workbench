@@ -1,7 +1,7 @@
 {
   "config_schema_version": 1,
   "provider": "anolis-provider-ezo",
-  "provider_version": "0.7.0",
+  "provider_version": "0.8.0",
   "schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -27,6 +27,7 @@
           "bus_path": {
             "type": "string",
             "title": "I2C bus path",
+            "pattern": "^\\S+$",
             "minLength": 1,
             "x-anolis-placeholder": "/dev/i2c-1 or mock://name"
           },
@@ -41,7 +42,7 @@
           "sample_interval_ms": {
             "type": "integer",
             "title": "Expected sample interval (ms)",
-            "description": "How often this provider expects its samples to be refreshed. It has no sampling thread of its own — it samples when read — so set this to the runtime's polling.interval_ms. Signal freshness bounds and the advertised poll hint derive from it.",
+            "description": "How often this provider expects its samples to be refreshed. It has no sampling thread of its own — it samples when read. The default, 2500 ms, assumes the runtime polls slower than a pH read (900 ms); when it polls faster, set this to the runtime's polling.interval_ms. Signal freshness bounds and the advertised poll hint derive from it.",
             "minimum": 1,
             "maximum": 86400000,
             "default": 2500

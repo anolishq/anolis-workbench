@@ -20,8 +20,8 @@
       "asset": "anolis-provider-ezo-0.8.0-config-schema.json",
       "manifest_asset": "anolis-provider-ezo-0.8.0-config-schema-manifest.json"
     },
-    "schema_sha256": "13c0340b2b6ebeb7ba4438f40ecaf81e5f7d469554d4785784e8cb964fcf3592",
-    "asset_sha256": "13c0340b2b6ebeb7ba4438f40ecaf81e5f7d469554d4785784e8cb964fcf3592"
+    "schema_sha256": "3c8cc19719caf37a85d38d1c5a26a63307254bcf6862822147f8de8be69de794",
+    "asset_sha256": "3c8cc19719caf37a85d38d1c5a26a63307254bcf6862822147f8de8be69de794"
   },
-  "synced_at_utc": "2026-11-11T22:36:38Z"
+  "synced_at_utc": "2026-12-29T06:12:57Z"
 }
