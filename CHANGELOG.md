@@ -13,6 +13,14 @@ Historical note:
 
 ## [Unreleased]
 
+### Fixed
+
+- A rollback shows what was restored, where the replaced project and
+  `runtime.yaml` went, and each warning, on Home and in `anolis-provision
+  rollback` (#1071). Home said that the previous install was back, also when only
+  its binaries were, and the command showed the last six lines, which are the
+  health checks.
+
 ## [0.35.0] - 2026-12-28
 
 0.35.0 is a minor release because some projects and packages that 0.34.0

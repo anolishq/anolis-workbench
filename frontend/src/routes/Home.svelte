@@ -97,6 +97,7 @@
   let rollbackRunning = $state<boolean>(false);
   let rollbackFeedback = $state<string>("");
   let rollbackIsError = $state<boolean>(false);
+  let rollbackLines = $state<string[]>([]);
   let rollbackConfirmOpen = $state<boolean>(false);
   // install.sh --rollback reports nothing about what <prefix>/.prev holds, so
   // the target version cannot be named here (#338). /api/status does not say
@@ -244,20 +245,25 @@
     rollbackRunning = true;
     rollbackFeedback = "";
     rollbackIsError = false;
+    rollbackLines = [];
     try {
       const res = await fetchJson<{
         success: boolean;
         output: string;
         error: string | null;
         warning?: string | null;
+        lines?: string[];
       }>("/api/rollback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),
       });
       if (res.success) {
-        rollbackFeedback = "Rolled back to the previous install (service restarted)";
-        if (res.warning) rollbackFeedback += `. ${res.warning}`;
+        // Not "the previous install is back": it may be the binaries only,
+        // and install.sh's lines say which (#1071).
+        rollbackFeedback = "Rollback complete.";
+        if (res.warning) rollbackFeedback += ` ${res.warning}`;
+        rollbackLines = res.lines ?? [];
       } else {
         rollbackFeedback = res.error ?? "Nothing to rollback";
         rollbackIsError = true;
@@ -511,6 +517,15 @@
           >
             {rollbackFeedback}
           </p>
+          {#if rollbackLines.length > 0}
+            <ul class="system-feedback" data-testid="rollback-lines">
+              {#each rollbackLines as line, i (i)}
+                <li style={line.startsWith("⚠") ? "color: var(--feedback-error)" : undefined}>
+                  {line.trim()}
+                </li>
+              {/each}
+            </ul>
+          {/if}
         {/if}
         <div class="system-update-row" style="margin-top: 0.5rem">
           <button type="button" class="btn-secondary btn-sm" onclick={() => onNavigate("/fleet")}>

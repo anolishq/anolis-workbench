@@ -79,3 +79,88 @@ def test_the_rollback_cli_takes_install_sh(monkeypatch: pytest.MonkeyPatch, caps
     out = capsys.readouterr()
     assert "Script:   install.sh from /media/bundle/install.sh" in out.out
     assert "/media/bundle/install.sh is not checked against a release's SHA256SUMS" in out.err
+
+
+# do_rollback of install.sh run on a temporary prefix, systemctl and the health
+# checks stubbed. Green and yellow as it prints them.
+def _ok(text: str) -> str:
+    return f"\033[0;32m✓ {text}\033[0m"
+
+
+def _warn(text: str) -> str:
+    return f"\033[0;33m⚠ {text}\033[0m"
+
+
+_END = [
+    _ok("restored binaries from .prev/"),
+    _ok("restarted anolis-runtime.service"),
+    _ok("health: GET /v0/runtime/status OK"),
+    _ok("health: run registry available"),
+    _ok("health: 1/1 providers AVAILABLE"),
+    _ok("rollback complete"),
+]
+_BINARIES_ONLY = (
+    "rollback: restored binaries only; projects/ and config/runtime.yaml are left as the newer install had "
+    "them, and may not fit this version"
+)
+_WHOLE_0_20_0 = [
+    "  Rolling back the install in /opt/anolis...",
+    "  rollback target: anolis-runtime 0.19.0",
+    "  rollback: moved the newer /opt/anolis/projects/demo to /opt/anolis/.prev/meta/removed/projects/demo",
+    _ok("restored /opt/anolis/projects/demo from .prev/"),
+    "  config: replacing /opt/anolis/config/runtime.yaml; the previous file is at "
+    "/opt/anolis/config/runtime.yaml.replaced-20261229T043833Z",
+    _ok("restored /opt/anolis/config/runtime.yaml from .prev/"),
+    *_END,
+]
+_OLD_BACKUP_0_20_0 = [
+    "  Rolling back the install in /opt/anolis...",
+    _warn("rollback target: version unknown (not recorded when this backup was taken)"),
+    _warn(_BINARIES_ONLY),
+    *_END,
+]
+_0_18_0 = [
+    "  Rolling back binaries in /opt/anolis...",
+    _warn("rollback target: version unknown (not recorded when this backup was taken)"),
+    *_END,
+]
+
+
+def test_rollback_lines_say_what_went_back_and_where_the_rest_is() -> None:
+    assert deploy.rollback_lines("\n".join(_WHOLE_0_20_0)) == [
+        "  rollback target: anolis-runtime 0.19.0",
+        "  rollback: moved the newer /opt/anolis/projects/demo to /opt/anolis/.prev/meta/removed/projects/demo",
+        "✓ restored /opt/anolis/projects/demo from .prev/",
+        "  config: replacing /opt/anolis/config/runtime.yaml; the previous file is at "
+        "/opt/anolis/config/runtime.yaml.replaced-20261229T043833Z",
+        "✓ restored /opt/anolis/config/runtime.yaml from .prev/",
+        "✓ restored binaries from .prev/",
+        "✓ restarted anolis-runtime.service",
+    ]
+
+
+def test_rollback_lines_say_when_only_the_binaries_went_back() -> None:
+    lines = deploy.rollback_lines("\n".join(_OLD_BACKUP_0_20_0))
+    assert f"⚠ {_BINARIES_ONLY}" in lines
+    # 0.18 and earlier do not warn of it, so what they restored has to say it.
+    assert deploy.rollback_lines("\n".join(_0_18_0)) == [
+        "⚠ rollback target: version unknown (not recorded when this backup was taken)",
+        "✓ restored binaries from .prev/",
+        "✓ restarted anolis-runtime.service",
+    ]
+
+
+def test_rollback_lines_keep_a_health_warning() -> None:
+    output = "\n".join([_ok("restarted anolis-runtime.service"), _warn("health: provider ezo0 is not running")])
+    assert deploy.rollback_lines(output)[-1] == "⚠ health: provider ezo0 is not running"
+
+
+def test_the_rollback_cli_shows_every_line(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    from anolis_workbench.cli import provision_cli
+
+    monkeypatch.setattr(deploy, "run_rollback", lambda *a, **k: "\n".join(_OLD_BACKUP_0_20_0))
+    monkeypatch.setattr("sys.argv", ["anolis-provision", "rollback"])
+    assert provision_cli.main() == 0
+    out = capsys.readouterr().out
+    assert _BINARIES_ONLY in out
+    assert "rollback complete" in out
