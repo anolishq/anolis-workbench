@@ -955,3 +955,41 @@ def test_an_authored_influx_token_is_named_and_stripped(telemetry: dict, key: st
 
 def test_an_empty_flat_influx_token_is_not_an_error() -> None:
     assert canonical.influx_token_error({"telemetry": {"influx_token": ""}}) is None
+
+
+# What anolis-runtime 0.20.0 --check-config says of each with telemetry on.
+@pytest.mark.parametrize(
+    ("url", "accepted"),
+    [
+        ("http://localhost:8086", True),
+        ("https://influxdb.example", True),
+        ("influxdb.example:8086", True),
+        ("http://influxdb.example:8086/", True),
+        ("http://[::1]:8086", True),
+        ("http://h:", True),
+        ("", False),
+        ("http://", False),
+        ("http://:8086", False),
+        ("ftp://h", False),
+        ("HTTP://h", False),
+        (" http://h", False),
+        ("http://h:x", False),
+        ("http://h:99999", False),
+    ],
+)
+def test_influx_url_error_agrees_with_the_runtime(url: str, accepted: bool) -> None:
+    doc = {"telemetry": {"enabled": True, "influxdb": {"url": url}}}
+    assert (canonical.influx_url_error(doc) is None) == accepted
+    # The runtime does not look at it with telemetry off.
+    doc["telemetry"]["enabled"] = False
+    assert canonical.influx_url_error(doc) is None
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+@pytest.mark.parametrize("url", ["http://user:hunter2@h:8086", "user:hunter2@h", "http://user:hun/ter2@h"])
+def test_a_password_in_the_influx_url_is_refused_and_not_repeated(url: str, enabled: bool) -> None:
+    for telemetry in ({"influxdb": {"url": url}}, {"influx_url": url}):
+        problem = canonical.influx_url_credentials_error({"telemetry": {"enabled": enabled, **telemetry}})
+        assert problem is not None and "INFLUXDB_TOKEN" in problem
+        assert "hun" not in problem
+    assert canonical.influx_url_credentials_error({"telemetry": {"influxdb": {"url": "http://h:8086"}}}) is None

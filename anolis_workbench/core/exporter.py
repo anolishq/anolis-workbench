@@ -89,6 +89,9 @@ def build_package(project_dir: pathlib.Path, out_path: pathlib.Path) -> None:
     _collect_declared_behaviors(profile, project_dir=project_root, behavior_files=behavior_rel_paths)
 
     redaction_applied = _redact_runtime_secrets(runtime_payload)
+    url_error = canonical.influx_url_credentials_error(runtime_payload)
+    if url_error is not None:
+        raise ExportError(f"Runtime variant '{canonical.MANUAL_VARIANT}': {url_error}")
     runtime_text = yaml.safe_dump(runtime_payload, sort_keys=False)
 
     # The package's own layout: providers live at providers/<pid>.yaml and
