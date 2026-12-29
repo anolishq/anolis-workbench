@@ -29,6 +29,10 @@ Historical note:
   port or a scheme other than `http` and `https`, while telemetry is on. The
   other is an `http.bind`, without authentication, that starts with `127.` but is
   not a loopback address, such as `127.0.0.1:8080`.
+- A deploy to this machine installs a project's files readable by all, as an
+  offline bundle does since anolis 0.19.0. Those the workbench had written, such
+  as `machine-profile.yaml`, were readable by the `anolis` user only. A runtime
+  config that holds `http.auth_token` keeps the mode it has.
 
 ## [0.34.0] - 2026-12-28
 

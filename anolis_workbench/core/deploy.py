@@ -226,6 +226,13 @@ def materialize_project_dir(
             shutil.copy2(src, out / entry)
         elif src.is_dir():
             shutil.copytree(src, out / entry, copy_function=shutil.copy2, dirs_exist_ok=True)
+    # The modes install.sh --stage gives a bundle since 0.19.0. A save leaves the
+    # files it writes 0600, and install.sh --project keeps what it is given. A
+    # config that holds the API token is not opened up.
+    private = {out / rel for rel in runtime_profiles.values() if _holds_auth_token(out / rel)}
+    for path in (out, *out.rglob("*")):
+        if not path.is_symlink() and path not in private:
+            path.chmod(0o755 if path.is_dir() else 0o644)
 
     provider_kinds = {
         pid: kind or "unknown" for pid, kind in machine_profile.derive_kinds(profile, project_dir).items()
@@ -273,6 +280,15 @@ def _assert_path_tokens_name(
             f"which this project pins ({runtime_version}), keys its path rewrites on the token, so the "
             "installed configs would point at a directory that does not exist."
         )
+
+
+def _holds_auth_token(path: pathlib.Path) -> bool:
+    try:
+        doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        return True
+    http = doc.get("http") if isinstance(doc, dict) else None
+    return isinstance(http, dict) and http.get("auth_token") not in (None, "")
 
 
 def _assert_no_influx_secret(project_dir: pathlib.Path, runtime_profiles: dict) -> None:
