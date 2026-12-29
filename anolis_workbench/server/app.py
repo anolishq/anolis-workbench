@@ -416,6 +416,7 @@ class _Handler(BaseHTTPRequestHandler):
                 "output": result.output,
                 "error": result.error,
                 "warning": result.warning,
+                "lines": result.lines,
             },
         )
 

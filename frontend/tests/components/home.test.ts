@@ -209,4 +209,57 @@ describe("Home.svelte", () => {
     });
     expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe("/api/rollback");
   });
+
+  it("shows what a rollback restored and its warnings, not that the install is back (#1071)", async () => {
+    const lines = [
+      "⚠ rollback: restored binaries only; projects/ and config/runtime.yaml are left as the newer install had them, and may not fit this version",
+      "✓ restored binaries from .prev/",
+      "✗ health: safety.safe_state cannot run on this machine's devices",
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse(200, { success: true, output: "", error: null, lines })),
+    );
+    render(Home, {
+      props: {
+        projects: [],
+        templates: [],
+        runtimeStatus: null,
+        onNavigate: vi.fn(),
+        onProjectsRefreshed: vi.fn(async () => {}),
+      },
+    });
+
+    await fireEvent.click(screen.getByRole("button", { name: "Rollback" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Roll back and restart" }));
+
+    expect(await screen.findByText("Rollback complete, with warnings.")).toBeInTheDocument();
+    const shown = [...screen.getByTestId("rollback-lines").querySelectorAll("li")];
+    expect(shown.map((li) => li.textContent?.trim())).toEqual(lines);
+    expect(shown.map((li) => li.style.color !== "")).toEqual([true, false, true]);
+    expect(screen.queryByText(/previous install/)).toBeNull();
+  });
+
+  it("does not claim warnings after a rollback that has none", async () => {
+    const lines = ["  rollback target: anolis-runtime 0.19.0", "✓ restored binaries from .prev/"];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse(200, { success: true, output: "", error: null, lines })),
+    );
+    render(Home, {
+      props: {
+        projects: [],
+        templates: [],
+        runtimeStatus: null,
+        onNavigate: vi.fn(),
+        onProjectsRefreshed: vi.fn(async () => {}),
+      },
+    });
+
+    await fireEvent.click(screen.getByRole("button", { name: "Rollback" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Roll back and restart" }));
+
+    const heading = await screen.findByText("Rollback complete.");
+    expect(heading.style.color).toBe("var(--feedback-ok)");
+  });
 });

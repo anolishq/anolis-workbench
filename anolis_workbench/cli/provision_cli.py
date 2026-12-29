@@ -983,7 +983,7 @@ def _run_rollback(args: argparse.Namespace) -> int:
 
     print("─" * 60)
     print("Rollback complete (via install.sh --rollback):")
-    for line in result.output.strip().splitlines()[-6:]:
+    for line in result.output.strip().splitlines():
         print(f"  {line}")
     print("─" * 60)
     _print_install_sh_warning(result.warning)
