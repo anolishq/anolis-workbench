@@ -151,6 +151,20 @@ def test_import_warns_on_an_influxdb_token(systems_root: pathlib.Path, source_di
     assert "re-import" in token_warnings[0]
 
 
+def test_import_warns_on_a_password_in_the_influxdb_url(systems_root: pathlib.Path, source_dir: pathlib.Path) -> None:
+    rel = "config/anolis-runtime.bioreactor.telemetry.yaml"
+    variant = source_dir / rel
+    doc = yaml.safe_load(variant.read_text(encoding="utf-8"))
+    doc["telemetry"]["influxdb"]["url"] = "http://user:hunter2@127.0.0.1:8086"
+    variant.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    _, warnings = projects.import_project(str(source_dir), "rig-a")
+    url_warnings = [w for w in warnings if "telemetry.influxdb.url" in w]
+    assert len(url_warnings) == 1, warnings
+    assert url_warnings[0].startswith(f"Runtime variant 'telemetry' ({rel}): ")
+    assert "re-import" in url_warnings[0]
+    assert "hunter2" not in "".join(warnings)
+
+
 def test_import_accepts_an_empty_influxdb_token(systems_root: pathlib.Path, source_dir: pathlib.Path) -> None:
     variant = source_dir / "config" / "anolis-runtime.bioreactor.telemetry.yaml"
     variant.write_text(

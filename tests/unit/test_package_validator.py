@@ -79,6 +79,23 @@ def test_validate_package_rejects_secret_leak_even_with_updated_checksums(make_p
         package_validator.validate_package(extract_dir)
 
 
+def test_validate_package_rejects_a_password_in_the_influx_url(make_project, tmp_path: pathlib.Path) -> None:
+    """Exports before #1068 can hold one, with checksums that match."""
+    package_path = tmp_path / "url.anpkg"
+    exporter.build_package(project_dir=make_project(tmp_path, "url"), out_path=package_path)
+    extract_dir = tmp_path / "extract-url"
+    with zipfile.ZipFile(package_path, mode="r") as archive:
+        archive.extractall(extract_dir)
+    runtime_path = extract_dir / "runtime" / "anolis-runtime.yaml"
+    payload = yaml.safe_load(runtime_path.read_text(encoding="utf-8"))
+    payload["telemetry"] = {"enabled": True, "influxdb": {"url": "http://user:hunter2@127.0.0.1:8086"}}
+    runtime_path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+    _recompute_checksums(extract_dir)
+    with pytest.raises(package_validator.PackageValidationError, match=r"telemetry\.influxdb\.url") as refused:
+        package_validator.validate_package(extract_dir)
+    assert "hunter2" not in str(refused.value)
+
+
 def test_validate_package_rejects_provider_path_escape(make_project, tmp_path: pathlib.Path) -> None:
     project_dir = make_project(tmp_path, "escape-drift")
     package_path = tmp_path / "escape-drift.anpkg"

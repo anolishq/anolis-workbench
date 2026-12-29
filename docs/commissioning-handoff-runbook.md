@@ -165,7 +165,8 @@ Deliver all of:
    (other variants are listed as omitted in `meta/provenance.json`), its
    provider configs and the behavior tree it references, if any, with
    the runtime config's InfluxDB token stripped (an export carrying any
-   other token-like value in its YAML or JSON is refused). It is not a
+   other token-like value in its YAML or JSON, or a password in the
+   InfluxDB URL, is refused). It is not a
    record of every config the bundle shipped or of what the target kept.
 2. If a new rollout fails, restore the previous install on the target:
 

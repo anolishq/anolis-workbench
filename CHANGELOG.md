@@ -13,8 +13,26 @@ Historical note:
 
 ## [Unreleased]
 
+### Security
+
+- A user name or password in the InfluxDB URL is refused on save, export, deploy
+  and bundle, and an import warns of it (#1068). It was written into the exported
+  `.anpkg` and the bundle, which are meant to be passed on. If you ever put one
+  there, treat it as known to whoever has the package. InfluxDB takes a token.
+  `anolis-validate` refuses a package that holds one, so it finds those already
+  exported.
+
 ### Fixed
 
+- Compose refuses to save two settings that anolis-runtime 0.20.0 does not start
+  on (#1068). One is an InfluxDB URL that is empty, or has no host, an unusable
+  port or a scheme other than `http` and `https`, while telemetry is on. The
+  other is an `http.bind`, without authentication, that starts with `127.` but is
+  not a loopback address, such as `127.0.0.1:8080`.
+- A deploy to this machine installs a project's files readable by all, as an
+  offline bundle does since anolis 0.19.0. Those the workbench had written, such
+  as `machine-profile.yaml`, were readable by the `anolis` user only. A runtime
+  config that holds `http.auth_token` keeps the mode it has.
 - The rollback dialog, `anolis-provision rollback` help and the commissioning
   runbook say what a rollback restores since anolis 0.19.0 (#1067): the
   installed project and `runtime.yaml` as well as the binaries. They named the
