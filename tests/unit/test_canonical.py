@@ -976,6 +976,8 @@ def test_an_empty_flat_influx_token_is_not_an_error() -> None:
         ("http://h:x", False),
         ("http://h:99999", False),
         ("http://h:0", False),
+        ("http://h:00080", True),
+        ("http://h:" + "9" * 5000, False),
         ("http://[::1]", True),
         ("[::1]:x", False),
     ],

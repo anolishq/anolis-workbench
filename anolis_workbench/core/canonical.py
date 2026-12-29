@@ -331,11 +331,12 @@ def influx_url_error(doc: Any) -> str | None:
     # The colons in a bracketed IPv6 address do not start a port.
     bracket = authority.find("]") + 1 if authority.startswith("[") else 0
     host, _, port = authority[bracket:].partition(":")
+    digits = port.lstrip("0")
     if (
         (separator and scheme not in ("http", "https"))
         or not (authority[:bracket] + host)
-        or (port and not re.fullmatch(r"0*[1-9][0-9]{0,4}", port))
-        or (port and int(port) > 65535)
+        or (port and not (port.isascii() and port.isdigit()))
+        or (port and not (len(digits) <= 5 and 0 < int(digits or 0) <= 65535))
     ):
         return "telemetry.influxdb.url must be http://host[:port] or https://host[:port] while telemetry is enabled."
     return None

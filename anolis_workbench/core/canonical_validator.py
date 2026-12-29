@@ -159,7 +159,8 @@ def _variant_errors(
             errors.append(f"Runtime variant '{variant}' ({path}): {token_error}")
         url_error = canonical.influx_url_credentials_error(doc) or canonical.influx_url_error(doc)
         if url_error is not None:
-            hidden = _as_mapping(doc.get("telemetry")).get("enabled") is not True
+            telemetry = _as_mapping(doc.get("telemetry"))
+            hidden = telemetry.get("enabled") is not True and "influxdb" in telemetry
             hint = " Enable telemetry to see the field." if hidden else ""
             errors.append(f"Runtime variant '{variant}': {url_error}{hint}")
         if machine_id:
