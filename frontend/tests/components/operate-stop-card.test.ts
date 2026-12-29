@@ -359,9 +359,11 @@ describe('Operate.svelte — the software stop card is one row (#613)', () => {
     );
     await waitFor(() => expect(screen.getByTestId('estop-state')).toHaveTextContent('Stop ready'));
 
-    await fireEvent.click(within(row()).getByRole('button', { name: 'SOFTWARE STOP' }));
+    // The button reads otherwise while the press is in flight, so find the row first.
+    const stopRow = row();
+    await fireEvent.click(within(stopRow).getByRole('button', { name: 'SOFTWARE STOP' }));
 
-    expect(await within(row()).findByTestId('estop-feedback')).toHaveClass('field-error');
+    expect(await within(stopRow).findByTestId('estop-feedback')).toHaveClass('field-error');
   });
 
   it('shows the startup safe state in the row only when it was not achieved', async () => {
