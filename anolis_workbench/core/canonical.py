@@ -296,6 +296,52 @@ def strip_influx_token(doc: Any) -> bool:
     return bool(found)
 
 
+def influx_url_credentials_error(doc: Any) -> str | None:
+    """A user name or password in the InfluxDB URL, which no project may carry:
+    exports and bundles are passed on. Telemetry being off does not matter. The
+    runtime's own test, an "@" anywhere: a password can hold the characters that
+    end a host. The message leaves the URL out."""
+    telemetry = doc.get("telemetry") if isinstance(doc, dict) else None
+    if not isinstance(telemetry, dict):
+        return None
+    influxdb = telemetry.get("influxdb")
+    nested = influxdb.get("url") if isinstance(influxdb, dict) else None
+    for key, url in (("telemetry.influxdb.url", nested), ("telemetry.influx_url", telemetry.get("influx_url"))):
+        if "@" in str(url):
+            return (
+                f"{key} must not hold a user name or password. Remove them: InfluxDB takes a token, "
+                "which the runtime reads from INFLUXDB_TOKEN in its environment."
+            )
+    return None
+
+
+def influx_url_error(doc: Any) -> str | None:
+    """An InfluxDB URL the runtime refuses to start on. Mirrors
+    `influx_url_problem` in anolis core/telemetry/influx_sink.cpp, which runs
+    only with telemetry on; an absent URL is the runtime's default."""
+    telemetry = doc.get("telemetry") if isinstance(doc, dict) else None
+    if not isinstance(telemetry, dict) or telemetry.get("enabled") is not True:
+        return None
+    influxdb = telemetry.get("influxdb")
+    url = influxdb.get("url") if isinstance(influxdb, dict) else None
+    if not isinstance(url, str):
+        return None
+    scheme, separator, rest = url.partition("://")
+    authority = re.split(r"[/?#]", rest if separator else url, maxsplit=1)[0]
+    # The colons in a bracketed IPv6 address do not start a port.
+    bracket = authority.find("]") + 1 if authority.startswith("[") else 0
+    host, _, port = authority[bracket:].partition(":")
+    digits = port.lstrip("0")
+    if (
+        (separator and scheme not in ("http", "https"))
+        or not (authority[:bracket] + host)
+        or (port and not (port.isascii() and port.isdigit()))
+        or (port and not (len(digits) <= 5 and 0 < int(digits or 0) <= 65535))
+    ):
+        return "telemetry.influxdb.url must be http://host[:port] or https://host[:port] while telemetry is enabled."
+    return None
+
+
 # install.sh's inertness gate is an AWK PASS OVER THE RAW YAML, not a structural
 # read of the parsed document, and mirroring it structurally drifts in both
 # directions: it misses an `enabled:` that only appears as a wrapped line of a

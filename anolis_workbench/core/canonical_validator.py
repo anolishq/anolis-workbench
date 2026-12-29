@@ -14,6 +14,7 @@ Two jobs the schemas cannot do on their own:
 from __future__ import annotations
 
 import os
+import re
 from typing import Any
 
 import yaml
@@ -156,6 +157,12 @@ def _variant_errors(
             rel = declared.get(variant)
             path = rel if isinstance(rel, str) else canonical.variant_relpath(variant)
             errors.append(f"Runtime variant '{variant}' ({path}): {token_error}")
+        url_error = canonical.influx_url_credentials_error(doc) or canonical.influx_url_error(doc)
+        if url_error is not None:
+            telemetry = _as_mapping(doc.get("telemetry"))
+            hidden = telemetry.get("enabled") is not True and "influxdb" in telemetry
+            hint = " Enable telemetry to see the field." if hidden else ""
+            errors.append(f"Runtime variant '{variant}': {url_error}{hint}")
         if machine_id:
             declared_kinds = {pid: entry.get("kind") for pid, entry in providers.items() if isinstance(entry, dict)}
             errors.extend(
@@ -266,6 +273,11 @@ def _port_errors(variants: dict[str, Any]) -> list[str]:
     return errors
 
 
+# install.sh's _is_loopback_bind and the runtime's is_loopback_bind: an address,
+# not a name that starts like one, which can resolve anywhere (anolis#539).
+_LOOPBACK_BIND = re.compile(r"::1|localhost|127(\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}")
+
+
 def _bind_errors(variants: dict[str, Any]) -> list[str]:
     """A non-loopback bind without auth is refused by install.sh — but LATE.
 
@@ -284,18 +296,20 @@ def _bind_errors(variants: dict[str, Any]) -> list[str]:
             continue
         text = yaml.safe_dump(doc, default_flow_style=False, sort_keys=False)
         bind = canonical.http_value_text(text, "bind")
-        # install.sh: `case "${bind:-127.0.0.1}" in 127.* | ::1 | localhost)`.
         # The default only applies when the field is absent entirely.
-        if bind == "" or bind == "localhost" or bind == "::1" or bind.startswith("127."):
+        # awk stops at a space and the runtime does not, so check the whole
+        # value too.
+        whole = str(_as_mapping(doc.get("http")).get("bind", "localhost"))
+        if (bind == "" or _LOOPBACK_BIND.fullmatch(bind)) and _LOOPBACK_BIND.fullmatch(whole):
             continue
         if canonical.http_value_text(text, "auth_enabled") == "true":
             continue
         if canonical.http_value_text(text, "allow_insecure_bind") == "true":
             continue
         errors.append(
-            f"Runtime variant '{variant}' binds HTTP to {bind}, which install.sh does not read as "
+            f"Runtime variant '{variant}' has http.bind {whole!r}, which install.sh does not read as "
             "loopback, with authentication disabled. Set http.auth_enabled: true, or keep bind on "
-            "an unquoted 127.0.0.1 and let install.sh do the LAN rewrite (which turns "
+            "an unquoted 127.0.0.1, without a port, and let install.sh do the LAN rewrite (which turns "
             "authentication on for you)."
         )
     return errors

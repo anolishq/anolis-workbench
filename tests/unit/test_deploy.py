@@ -754,6 +754,22 @@ def test_bundle_refuses_an_authored_influx_token(
         deploy.stage_bundle(project_dir=project_dir, project_name="deploy-fixture", out_dir=tmp_path / "out")
 
 
+def test_deploy_and_bundle_refuse_a_password_in_the_influx_url(
+    project_dir: pathlib.Path, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _stub_fetch(monkeypatch)
+    path = project_dir / canonical.variant_relpath(canonical.MANUAL_VARIANT)
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    doc["telemetry"] = {"enabled": True, "influxdb": {"url": "http://user:hunter2@127.0.0.1:8086"}}
+    path.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    executor = RecordingExecutor()
+    with pytest.raises(deploy.DeployError, match=r"telemetry\.influxdb\.url"):
+        deploy.deploy_local(project_dir=project_dir, project_name="deploy-fixture", executor=executor)
+    assert executor.commands == []
+    with pytest.raises(deploy.DeployError, match=r"telemetry\.influxdb\.url"):
+        deploy.stage_bundle(project_dir=project_dir, project_name="deploy-fixture", out_dir=tmp_path / "out")
+
+
 @pytest.mark.parametrize("shape", ["nested", "flat"])
 def test_deploy_accepts_an_empty_influx_token(
     project_dir: pathlib.Path, monkeypatch: pytest.MonkeyPatch, shape: str

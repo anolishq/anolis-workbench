@@ -150,6 +150,9 @@ def _assert_no_secret_leak(package_root: pathlib.Path) -> None:
         if not rel.endswith((".yaml", ".yml", ".json")):
             continue
         payload = _parse_package_file(package_root, rel)
+        url_error = canonical.influx_url_credentials_error(payload)
+        if url_error is not None:
+            raise PackageValidationError(f"{rel}: {url_error}")
         for key_path, value in _iter_key_values(payload):
             if "token" in key_path.split(".")[-1].lower():
                 if isinstance(value, str) and value.strip() != "":

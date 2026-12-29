@@ -314,6 +314,23 @@ def test_export_refuses_a_flat_telemetry_key(project_dir: pathlib.Path, tmp_path
         exporter.build_package(project_dir=project_dir, out_path=tmp_path / "out.anpkg")
 
 
+@pytest.mark.parametrize("enabled", [True, False])
+def test_export_refuses_a_password_in_the_influx_url(
+    project_dir: pathlib.Path, tmp_path: pathlib.Path, enabled: bool
+) -> None:
+    """A project saved before the save-time check can hold one."""
+    _patch_variant(
+        project_dir,
+        canonical.MANUAL_VARIANT,
+        telemetry={"enabled": enabled, "influxdb": {"url": "http://user:hunter2@127.0.0.1:8086"}},
+    )
+    out = tmp_path / "out.anpkg"
+    with pytest.raises(exporter.ExportError, match=r"telemetry\.influxdb\.url") as refused:
+        exporter.build_package(project_dir=project_dir, out_path=out)
+    assert "hunter2" not in str(refused.value)
+    assert not out.exists()
+
+
 def test_secret_leak_raises_export_error() -> None:
     with pytest.raises(exporter.ExportError, match="Secret-like token value leaked"):
         exporter._assert_no_secret_leak(
