@@ -196,7 +196,8 @@ Deliver all of:
    verified install.sh is kept, by default under `~/.anolis/install-sh`.
    On a machine that never had it, add `--install-sh <bundle>/install.sh`
    to run an offline bundle's copy; that copy is not checked against a
-   release.
+   release. Use a bundle of the release that is installed now: an older
+   script restores what that release did.
 3. Record failure cause and attach validation output before next rollout attempt.
 
 ## 8) Troubleshooting
