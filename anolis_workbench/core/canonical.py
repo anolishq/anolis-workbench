@@ -307,15 +307,12 @@ def influx_url_credentials_error(doc: Any) -> str | None:
     influxdb = telemetry.get("influxdb")
     nested = influxdb.get("url") if isinstance(influxdb, dict) else None
     for key, url in (("telemetry.influxdb.url", nested), ("telemetry.influx_url", telemetry.get("influx_url"))):
-        if isinstance(url, str) and "@" in url:
+        if "@" in str(url):
             return (
                 f"{key} must not hold a user name or password. Remove them: InfluxDB takes a token, "
                 "which the runtime reads from INFLUXDB_TOKEN in its environment."
             )
     return None
-
-
-_INFLUX_AUTHORITY = re.compile(r"(?:\[[^\]]*\]|[^:/?#]+)(?::([^/?#]*))?")
 
 
 def influx_url_error(doc: Any) -> str | None:
@@ -330,12 +327,15 @@ def influx_url_error(doc: Any) -> str | None:
     if not isinstance(url, str):
         return None
     scheme, separator, rest = url.partition("://")
-    match = _INFLUX_AUTHORITY.match(rest if separator else url)
-    port = (match.group(1) or "") if match else ""
+    authority = re.split(r"[/?#]", rest if separator else url, maxsplit=1)[0]
+    # The colons in a bracketed IPv6 address do not start a port.
+    bracket = authority.find("]") + 1 if authority.startswith("[") else 0
+    host, _, port = authority[bracket:].partition(":")
     if (
         (separator and scheme not in ("http", "https"))
-        or match is None
-        or (port and not (port.isascii() and port.isdigit() and int(port) <= 65535))
+        or not (authority[:bracket] + host)
+        or (port and not re.fullmatch(r"0*[1-9][0-9]{0,4}", port))
+        or (port and int(port) > 65535)
     ):
         return "telemetry.influxdb.url must be http://host[:port] or https://host[:port] while telemetry is enabled."
     return None

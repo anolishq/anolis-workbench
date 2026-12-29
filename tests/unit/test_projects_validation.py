@@ -269,7 +269,18 @@ def test_an_off_host_bind_with_auth_is_allowed(_systems_root: pathlib.Path) -> N
 
 # The runtime and install.sh take a loopback address, not a text that starts like one.
 @pytest.mark.parametrize(
-    "bind", ["127.example.net", "127.0.0.1:8080", "127.1", "127.0.0.256", "127.0.0.01", "127.", "LOCALHOST"]
+    "bind",
+    [
+        "127.example.net",
+        "127.0.0.1:8080",
+        "127.1",
+        "127.0.0.256",
+        "127.0.0.01",
+        "127.",
+        "LOCALHOST",
+        "127.0.0.1 8080",
+        "::1 x",
+    ],
 )
 def test_a_bind_that_only_looks_like_loopback_is_refused(bind: str) -> None:
     document = _load_template("sim-quickstart")
@@ -290,6 +301,14 @@ def test_an_influx_url_the_runtime_refuses_is_not_saved(_systems_root: pathlib.P
     assert len(messages) == 1 and "telemetry.influxdb.url" in messages[0], messages
     assert "hunter2" not in messages[0]
     assert not (_systems_root / "bad-url").exists()
+
+
+def test_a_password_in_a_hidden_influx_url_says_how_to_reach_it() -> None:
+    """Compose shows the URL only with telemetry on."""
+    document = _load_template("sim-quickstart")
+    _manual(document)["telemetry"] = {"enabled": False, "influxdb": {"url": "http://user:hunter2@127.0.0.1:8086"}}
+    messages = [err["message"] for err in projects.validate_project_payload(document)]
+    assert len(messages) == 1 and messages[0].endswith("Enable telemetry to see the field."), messages
 
 
 def test_loopback_binds_are_not_flagged(_systems_root: pathlib.Path) -> None:

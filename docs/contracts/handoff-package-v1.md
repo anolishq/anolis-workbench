@@ -65,8 +65,10 @@ For identical project input state, exported bytes are identical across wrappers
 
 1. `telemetry.influxdb.token` is stripped from packaged runtime config content.
 2. Deploy-time token injection uses `INFLUXDB_TOKEN`.
-3. Validator fails if token-like secrets remain in package files.
-4. `meta/provenance.json` records redaction policy metadata.
+3. An export with a user name or password in `telemetry.influxdb.url` is refused.
+4. Validator fails if token-like secrets, or a user name or password in that URL,
+   remain in package files.
+5. `meta/provenance.json` records redaction policy metadata.
 
 ## Integrity Policy
 

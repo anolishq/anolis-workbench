@@ -975,6 +975,9 @@ def test_an_empty_flat_influx_token_is_not_an_error() -> None:
         (" http://h", False),
         ("http://h:x", False),
         ("http://h:99999", False),
+        ("http://h:0", False),
+        ("http://[::1]", True),
+        ("[::1]:x", False),
     ],
 )
 def test_influx_url_error_agrees_with_the_runtime(url: str, accepted: bool) -> None:
@@ -993,3 +996,5 @@ def test_a_password_in_the_influx_url_is_refused_and_not_repeated(url: str, enab
         assert problem is not None and "INFLUXDB_TOKEN" in problem
         assert "hun" not in problem
     assert canonical.influx_url_credentials_error({"telemetry": {"influxdb": {"url": "http://h:8086"}}}) is None
+    # Exports and bundles take a hand-written file the schema never saw.
+    assert canonical.influx_url_credentials_error({"telemetry": {"influxdb": {"url": [url]}}}) is not None
